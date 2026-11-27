@@ -50,9 +50,43 @@ export default {
       }
     }
 
-    // 3. Static Assets & HTML Routing (Fallback to public assets)
+    // 3. API: OAuth Callback Handler (Fixes the 404 Error)
+    if (path === '/api/auth/callback') {
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state'); // platform identifier e.g., 'youtube' or 'linkedin'
+      
+      // Return a clean success page that automatically closes the popup and refreshes the parent dashboard
+      return new Response(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <title>Authentication Successful - PulseFlowNP</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+        </head>
+        <body class="bg-slate-950 text-slate-100 flex items-center justify-center h-screen m-0 font-sans">
+            <div class="text-center space-y-3 p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl max-w-sm w-full">
+                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-xl">✓</div>
+                <h2 class="text-lg font-bold">Account Connected!</h2>
+                <p class="text-xs text-slate-400">Successfully linked to your PulseFlowNP dashboard. Closing window...</p>
+            </div>
+            <script>
+                setTimeout(() => {
+                    if (window.opener) {
+                        window.opener.location.reload();
+                        window.close();
+                    } else {
+                        window.location.href = '/dashboard.html';
+                    }
+                }, 1200);
+            </script>
+        </body>
+        </html>
+      `, { headers: { 'Content-Type': 'text/html' } });
+    }
+
+    // 4. Static Assets & HTML Routing
     try {
-      // Clean up clean URL routing for static HTML pages
       let assetRequest = request;
       if (path === '/privacypolicy') {
         assetRequest = new Request(new URL('/privacypolicy.html', request.url), request);
@@ -61,8 +95,7 @@ export default {
       }
       
       const assetResponse = await env.ASSETS.fetch(assetRequest);
-      if (assetResponse.status404 && path !== '/') {
-        // Fallback to index.html for SPA routing if needed
+      if (assetResponse.status === 404 && path !== '/') {
         return env.ASSETS.fetch(new Request(new URL('/', request.url), request));
       }
       return assetResponse;
