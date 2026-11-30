@@ -1,688 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PulseFlow - Public Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — PulseFlow</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
+<body class="bg-[#090d16] text-slate-100 min-h-screen font-sans">
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800/80 bg-[#0d1320]/90 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white">P</span>
+        <span class="font-bold text-lg tracking-tight text-white">PulseFlow</span>
+        <span id="user-badge" class="hidden sm:inline-block text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300"></span>
+      </div>
+      <div class="flex items-center gap-4 text-xs">
+        <a href="/privacypolicy" class="text-slate-400 hover:text-slate-200">Privacy</a>
+        <a href="/terms" class="text-slate-400 hover:text-slate-200">Terms</a>
+        <button id="logout-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
 
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
-
-    <!-- Top Navbar -->
-    <header
-        class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center space-x-3">
-            <a href="/"
-                class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <i class="fa-solid fa-bolt text-white text-lg"></i>
-            </a>
+  <main class="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Column: Connected Channels & AI Studio -->
+    <div class="space-y-6">
+      <!-- Connected Accounts -->
+      <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-white uppercase tracking-wider">Connected Channels</h2>
+        <div class="space-y-2.5 text-sm">
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800/80">
             <div>
-                <h1 class="font-bold text-lg tracking-tight">PulseFlow</h1>
-                <p class="text-xs text-slate-400">AI Social Media Scheduler</p>
+              <p class="font-medium text-white">YouTube</p>
+              <p id="status-youtube" class="text-xs text-slate-400">Not connected</p>
             </div>
+            <button onclick="connectChannel('/api/auth/youtube')"
+              class="px-3 py-1.5 rounded-lg bg-rose-600/20 text-rose-300 hover:bg-rose-600/30 text-xs font-medium">
+              Connect
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800/80">
+            <div>
+              <p class="font-medium text-white">LinkedIn</p>
+              <p id="status-linkedin" class="text-xs text-slate-400">Not connected</p>
+            </div>
+            <button onclick="connectChannel('/api/auth/linkedin')"
+              class="px-3 py-1.5 rounded-lg bg-sky-600/20 text-sky-300 hover:bg-sky-600/30 text-xs font-medium">
+              Connect
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800/80">
+            <div>
+              <p class="font-medium text-white">Meta (Facebook / IG)</p>
+              <p id="status-meta" class="text-xs text-slate-400">Not connected</p>
+            </div>
+            <button onclick="connectChannel('/api/auth/meta')"
+              class="px-3 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 text-xs font-medium">
+              Connect
+            </button>
+          </div>
         </div>
-        <div class="flex items-center space-x-3">
-            <div id="user-profile-badge"
-                class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-                <i class="fa-solid fa-user-circle text-indigo-400"></i>
-                <span id="nav-user-name" class="font-medium text-slate-300">Guest</span>
-                <button onclick="openAuthModal()"
-                    class="ml-2 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium">Sign
-                    In</button>
-            </div>
+      </section>
+
+      <!-- Workers AI Studio -->
+      <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h2 class="text-sm font-semibold text-white uppercase tracking-wider">AI Content Studio</h2>
+        <textarea id="ai-prompt" rows="3" placeholder="Describe a caption idea or image prompt..."
+          class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white focus:outline-none focus:border-indigo-500"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="ai-text-btn" type="button"
+            class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">
+            Generate Caption
+          </button>
+          <button id="ai-img-btn" type="button"
+            class="py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">
+            Generate Image
+          </button>
         </div>
-    </header>
-
-    <!-- Main Container (Locked until signed in) -->
-    <main id="app-main-container"
-        class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-8 opacity-25 pointer-events-none filter blur-sm transition-all duration-300">
-
-        <!-- Left 2 Cols: Composer & Queue -->
-        <div class="lg:col-span-2 space-y-6">
-
-            <!-- Composer Card -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-semibold flex items-center">
-                        <i class="fa-solid fa-pen-nib text-indigo-400 mr-2"></i> Create & Schedule Post
-                    </h2>
-                    <button onclick="openLinkModal()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
-                        + Link Social Account
-                    </button>
-                </div>
-
-                <!-- Composer Fields -->
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-2">Target Platforms</label>
-                        <div class="flex flex-wrap gap-2" id="platform-selectors">
-                            <span class="text-xs text-slate-500">Link an account to select platforms</span>
-                        </div>
-                    </div>
-
-                    <div>
-                        <textarea id="post-content" rows="3"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 placeholder-slate-600"
-                            placeholder="Enter your topic or caption..."></textarea>
-                        <div class="flex flex-wrap justify-between items-center gap-2 mt-2 text-xs text-slate-500">
-                            <span id="char-count">0 characters</span>
-                            <button onclick="runStudio('all')"
-                                class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 font-medium flex items-center gap-1 transition">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Caption & Media
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Media Chooser Gallery -->
-                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <button type="button" id="tab-images" onclick="switchMediaTab('images')"
-                                    class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white">
-                                    <i class="fa-regular fa-images mr-1"></i> Images (<span id="img-count">0</span>)
-                                </button>
-                                <button type="button" id="tab-videos" onclick="switchMediaTab('videos')"
-                                    class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-400">
-                                    <i class="fa-solid fa-film mr-1"></i> Videos (<span id="vid-count">0</span>)
-                                </button>
-                            </div>
-                            <span class="text-[11px] text-slate-500">Click any item to select</span>
-                        </div>
-
-                        <div id="images-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div class="col-span-full text-center py-6 text-xs text-slate-500">Click generate above to
-                                load images.</div>
-                        </div>
-                        <div id="videos-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div class="col-span-full text-center py-6 text-xs text-slate-500">Click generate above to
-                                load videos.</div>
-                        </div>
-
-                        <div class="pt-2 border-t border-slate-800 space-y-2">
-                            <label class="text-xs font-medium text-slate-400">Selected Media URL</label>
-                            <input type="text" id="media-url"
-                                class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
-                                placeholder="https://...">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">Schedule Date & Time</label>
-                            <input type="datetime-local" id="schedule-date"
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                        </div>
-                        <div class="flex items-end space-x-2">
-                            <button onclick="savePost('draft')"
-                                class="flex-1 py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl transition">Save
-                                Draft</button>
-                            <button onclick="savePost('queue')"
-                                class="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-xl shadow-lg transition">Add
-                                to Queue</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Posts Queue -->
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-semibold flex items-center">
-                        <i class="fa-solid fa-clock text-indigo-400 mr-2"></i> Scheduled Queue & History
-                    </h2>
-                    <button onclick="loadPosts()" class="text-xs text-indigo-400 hover:text-indigo-300"><i
-                            class="fa-solid fa-rotate mr-1"></i> Refresh</button>
-                </div>
-                <div id="posts-container" class="space-y-3">
-                    <div class="text-center py-8 text-slate-500 text-xs">Loading queue...</div>
-                </div>
-            </div>
+        <div id="ai-preview" class="hidden space-y-2 pt-2">
+          <img id="ai-image-out" class="hidden w-full rounded-xl border border-slate-800" alt="AI generated visual" />
+          <p id="ai-status" class="text-xs text-slate-400"></p>
         </div>
-
-        <!-- Right Col: Linked Accounts -->
-        <div class="space-y-6">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-semibold text-sm flex items-center">
-                        <i class="fa-solid fa-share-nodes text-indigo-400 mr-2"></i> Linked Accounts
-                    </h3>
-                    <button onclick="openLinkModal()"
-                        class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">+ Add</button>
-                </div>
-                <div id="accounts-list" class="space-y-2.5 pt-1">
-                    <div class="text-xs text-slate-500">Please sign in to view linked accounts.</div>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <!-- Auth Modal (Sign Up / Login) -->
-    <div id="auth-modal"
-        class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 id="auth-modal-title" class="font-semibold text-base flex items-center gap-2">
-                    <i class="fa-solid fa-user-lock text-indigo-400"></i> Sign In to PulseFlow
-                </h3>
-            </div>
-            <div class="space-y-3">
-                <p class="text-xs text-slate-400">Please sign in or create an account to start scheduling posts.</p>
-                <div id="name-field-group" class="hidden">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Full Name</label>
-                    <input type="text" id="auth-name" placeholder="John Doe"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Email Address</label>
-                    <input type="text" id="auth-email" placeholder="you@example.com"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
-                    <input type="password" id="auth-password" placeholder="••••••••"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <button onclick="submitAuth()" id="auth-submit-btn"
-                    class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl shadow transition mt-2">
-                    Sign In
-                </button>
-                <div class="text-center pt-2">
-                    <button onclick="toggleAuthMode()" id="auth-toggle-prompt"
-                        class="text-xs text-indigo-400 hover:underline">
-                        Don't have an account? Sign up
-                    </button>
-                </div>
-            </div>
-        </div>
+      </section>
     </div>
 
-    <!-- Link Modal with Popup OAuth & Manual Options -->
-    <div id="link-modal"
-        class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div
-            class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 class="font-semibold text-base flex items-center gap-2">
-                    <i class="fa-solid fa-link text-indigo-400"></i> Link Social Account
-                </h3>
-                <button onclick="closeLinkModal()" class="text-slate-400 hover:text-white"><i
-                        class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="space-y-3">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Platform</label>
-                    <select id="link-platform" onchange="updateLinkHelp()"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                        <option value="instagram">Instagram</option>
-                        <option value="youtube">YouTube</option>
-                        <option value="linkedin">LinkedIn</option>
-                        <option value="x">X (Twitter)</option>
-                        <option value="facebook">Facebook</option>
-                    </select>
-                </div>
-
-                <!-- Popup Login Button -->
-                <div id="popup-oauth-box"
-                    class="bg-indigo-950/40 border border-indigo-500/30 rounded-xl p-3.5 text-center space-y-2">
-                    <div class="text-xs font-medium text-indigo-200">Connect Automatically via Official Popup Login
-                    </div>
-                    <button onclick="openOAuthPopup()"
-                        class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl shadow transition">
-                        <i class="fa-solid fa-window-maximize mr-1.5"></i> Connect via Login Popup
-                    </button>
-                </div>
-
-                <div class="relative flex py-1 items-center">
-                    <div class="flex-grow border-t border-slate-800"></div>
-                    <span class="flex-shrink mx-4 text-slate-500 text-[10px] uppercase tracking-wider">or enter
-                        manually</span>
-                    <div class="flex-grow border-t border-slate-800"></div>
-                </div>
-
-                <!-- Contextual Guide Box -->
-                <div id="platform-help-box"
-                    class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1"></div>
-
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1" id="label-name">Account Handle /
-                        Name</label>
-                    <input type="text" id="link-name" placeholder="e.g., @mybrand"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1" id="label-id">Channel / Account
-                        ID</label>
-                    <input type="text" id="link-id" placeholder="Account ID"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">Access Token</label>
-                    <input type="password" id="link-token" placeholder="Access token"
-                        class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                </div>
-                <button onclick="submitLinkAccount()"
-                    class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl transition">Save
-                    & Link Account</button>
-            </div>
-            <div class="flex justify-end pt-3 border-t border-slate-800">
-                <button onclick="closeLinkModal()"
-                    class="px-4 py-2 rounded-xl text-xs bg-slate-800 text-slate-300">Close</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const ALL_PLATFORMS = [
-            { id: 'instagram', label: 'Instagram', icon: 'fa-brands fa-instagram' },
-            { id: 'youtube', label: 'YouTube', icon: 'fa-brands fa-youtube' },
-            { id: 'linkedin', label: 'LinkedIn', icon: 'fa-brands fa-linkedin' },
-            { id: 'x', label: 'X (Twitter)', icon: 'fa-brands fa-x-twitter' },
-            { id: 'facebook', label: 'Facebook', icon: 'fa-brands fa-facebook' }
-        ];
-
-        const PLATFORM_HELP = {
-            instagram: {
-                nameLabel: 'Instagram Handle (e.g., @yourbrand)',
-                idLabel: 'Instagram Business Account ID (17-digit number)',
-                html: `<strong>Instagram Link Guide:</strong> Click popup above to authenticate or use Meta Graph API Explorer to generate a token with <code>instagram_content_publish</code>.`
-            },
-            youtube: {
-                nameLabel: 'YouTube Channel Name',
-                idLabel: 'YouTube Channel ID (starts with UC...)',
-                html: `<strong>YouTube Link Guide:</strong> Click the popup button above to authorize your Google account, or paste your Channel ID and Access Token manually.`
-            },
-            linkedin: {
-                nameLabel: 'LinkedIn Profile or Page Name',
-                idLabel: 'LinkedIn Member ID or URN',
-                html: `<strong>LinkedIn Link Guide:</strong> Click the popup button above to log in via LinkedIn Developers, or paste your credentials manually.`
-            },
-            x: {
-                nameLabel: 'X Handle (e.g., @yourhandle)',
-                idLabel: 'X Numeric User ID',
-                html: `<strong>X (Twitter) Link Guide:</strong> Create a project in X Developer Portal with Read/Write permissions and paste your User ID and Bearer Token.`
-            },
-            facebook: {
-                nameLabel: 'Facebook Page Name',
-                idLabel: 'Facebook Page ID',
-                html: `<strong>Facebook Page Link Guide:</strong> Click the popup button above to authorize via Facebook Login.`
-            }
-        };
-
-        let linkedAccounts = [];
-        let selectedPlatforms = [];
-        let studioImages = [];
-        let studioVideos = [];
-        let isSignupMode = false;
-        let currentUser = JSON.parse(localStorage.getItem('pulseflow_user') || 'null');
-
-        const contentBox = document.getElementById('post-content');
-        const mediaUrlInput = document.getElementById('media-url');
-
-        contentBox.addEventListener('input', (e) => {
-            document.getElementById('char-count').innerText = `${e.target.value.length} characters`;
-        });
-
-        function updateLinkHelp() {
-            const plat = document.getElementById('link-platform').value;
-            const info = PLATFORM_HELP[plat] || PLATFORM_HELP.instagram;
-            document.getElementById('label-name').innerText = info.nameLabel;
-            document.getElementById('label-id').innerText = info.idLabel;
-            document.getElementById('platform-help-box').innerHTML = info.html;
-
-            const existing = linkedAccounts.find(a => a.platform === plat);
-            if (existing) {
-                document.getElementById('link-name').value = existing.account_name || '';
-                document.getElementById('link-id').value = existing.account_id || '';
-            } else {
-                document.getElementById('link-name').value = '';
-                document.getElementById('link-id').value = '';
-                document.getElementById('link-token').value = '';
-            }
-        }
-
-        function openOAuthPopup() {
-            const platform = document.getElementById('link-platform').value;
-            const width = 600;
-            const height = 700;
-            const left = window.screenX + (window.outerWidth - width) / 2;
-            const top = window.screenY + (window.outerHeight - height) / 2;
-
-            let authUrl = '';
-            const redirectUri = window.location.origin + '/api/auth/callback';
-
-            if (platform === 'linkedin') {
-                const clientId = '77fehstffw2ghk';
-                const scope = 'w_member_social openid profile email';
-                authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${platform}`;
-            } else if (platform === 'youtube') {
-                const clientId = '806262079905-uenbjer97skd9v2vbuc577nunf5cloor.apps.googleusercontent.com';
-                const scope = 'https://www.googleapis.com/auth/youtube.upload';
-                authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${platform}`;
-            } else if (platform === 'instagram' || platform === 'facebook') {
-                const clientId = '1234567890';
-                const scope = 'instagram_basic,instagram_content_publish,pages_show_list';
-                authUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&response_type=code&state=${platform}`;
-            } else {
-                alert('Popup OAuth login is configured for LinkedIn, YouTube, and Meta. Please use manual token pasting for X.');
-                return;
-            }
-
-            window.open(authUrl, 'ConnectOAuth', `width=${width},height=${height},top=${top},left=${left}`);
-        }
-
-        window.addEventListener('message', async (event) => {
-            if (event.origin !== window.location.origin) return;
-            if (event.data && event.data.type === 'META_OAUTH_SUCCESS') {
-                const { platform, accountName, accountId, accessToken } = event.data;
-                await saveAccountToD1(platform, accountName, accountId, accessToken);
-            }
-        });
-
-        async function saveAccountToD1(platform, account_name, account_id, access_token) {
-            try {
-                const res = await fetch('/api/accounts', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ platform, account_name, account_id, access_token })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    closeLinkModal();
-                    await loadAccounts();
-                    alert(`Successfully linked ${platform} account: ${account_name}`);
-                } else {
-                    alert('Error saving account: ' + data.error);
-                }
-            } catch (err) {
-                alert('Network error: ' + err.message);
-            }
-        }
-
-        function updateAuthUI() {
-            const badge = document.getElementById('nav-user-name');
-            const mainContainer = document.getElementById('app-main-container');
-            const authModal = document.getElementById('auth-modal');
-
-            if (currentUser) {
-                badge.innerText = currentUser.name;
-                document.querySelector('#user-profile-badge button').innerText = 'Sign Out';
-                document.querySelector('#user-profile-badge button').setAttribute('onclick', 'signOut()');
-                mainContainer.classList.remove('opacity-25', 'pointer-events-none', 'filter', 'blur-sm');
-                authModal.classList.add('hidden');
-            } else {
-                badge.innerText = 'Guest';
-                document.querySelector('#user-profile-badge button').innerText = 'Sign In';
-                document.querySelector('#user-profile-badge button').setAttribute('onclick', 'openAuthModal()');
-                mainContainer.classList.add('opacity-25', 'pointer-events-none', 'filter', 'blur-sm');
-                authModal.classList.remove('hidden');
-            }
-        }
-
-        function openAuthModal() {
-            document.getElementById('auth-modal').classList.remove('hidden');
-        }
-
-        function toggleAuthMode() {
-            isSignupMode = !isSignupMode;
-            document.getElementById('name-field-group').classList.toggle('hidden', !isSignupMode);
-            document.getElementById('auth-modal-title').innerHTML = isSignupMode ? '<i class="fa-solid fa-user-plus text-indigo-400"></i> Create PulseFlow Account' : '<i class="fa-solid fa-user-lock text-indigo-400"></i> Sign In to PulseFlow';
-            document.getElementById('auth-submit-btn').innerText = isSignupMode ? 'Create Account' : 'Sign In';
-            document.getElementById('auth-toggle-prompt').innerText = isSignupMode ? 'Already have an account? Sign in' : "Don't have an account? Sign up";
-        }
-
-        async function submitAuth() {
-            const email = document.getElementById('auth-email').value.trim();
-            const password = document.getElementById('auth-password').value.trim();
-            const name = document.getElementById('auth-name').value.trim();
-
-            if (!email || !password || (isSignupMode && !name)) {
-                alert('Please fill in all required fields.');
-                return;
-            }
-
-            const endpoint = isSignupMode ? '/api/auth/user/register' : '/api/auth/user/login';
-            try {
-                const res = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password, name })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    currentUser = data.user;
-                    localStorage.setItem('pulseflow_user', JSON.stringify(currentUser));
-                    updateAuthUI();
-                    await loadAccounts();
-                    await loadPosts();
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (err) {
-                alert('Network error: ' + err.message);
-            }
-        }
-
-        function signOut() {
-            localStorage.removeItem('pulseflow_user');
-            currentUser = null;
-            updateAuthUI();
-        }
-
-        function openLinkModal(p = null) {
-            if (p) document.getElementById('link-platform').value = p;
-            updateLinkHelp();
-            document.getElementById('link-modal').classList.remove('hidden');
-        }
-
-        function closeLinkModal() {
-            document.getElementById('link-modal').classList.add('hidden');
-        }
-
-        async function submitLinkAccount() {
-            const platform = document.getElementById('link-platform').value;
-            const account_name = document.getElementById('link-name').value.trim();
-            const account_id = document.getElementById('link-id').value.trim();
-            const access_token = document.getElementById('link-token').value.trim();
-
-            if (!account_name || !account_id || !access_token) {
-                alert('Please fill in all account details.');
-                return;
-            }
-
-            const existing = linkedAccounts.find(a => a.platform === platform);
-            if (existing) {
-                const confirmRelink = confirm(`An account (${existing.account_name}) is already linked for ${platform.toUpperCase()}.\n\nDo you want to update/relink with this ID?`);
-                if (!confirmRelink) return;
-            }
-
-            await saveAccountToD1(platform, account_name, account_id, access_token);
-        }
-
-        function switchMediaTab(tab) {
-            const imgBtn = document.getElementById('tab-images');
-            const vidBtn = document.getElementById('tab-videos');
-            const imgGrid = document.getElementById('images-grid');
-            const vidGrid = document.getElementById('videos-grid');
-            if (tab === 'images') {
-                imgBtn.className = 'px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white';
-                vidBtn.className = 'px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-400';
-                imgGrid.classList.remove('hidden');
-                vidGrid.classList.add('hidden');
-            } else {
-                vidBtn.className = 'px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white';
-                imgBtn.className = 'px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-400';
-                vidGrid.classList.remove('hidden');
-                imgGrid.classList.add('hidden');
-            }
-        }
-
-        function selectMediaItem(url) {
-            mediaUrlInput.value = url;
-        }
-
-        async function runStudio(mode) {
-            const promptText = contentBox.value.trim();
-            if (!promptText) {
-                alert('Enter a topic first!');
-                return;
-            }
-            try {
-                const res = await fetch('/api/ai', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: promptText, mode, platforms: selectedPlatforms })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    if (data.caption) {
-                        contentBox.value = data.caption;
-                        document.getElementById('char-count').innerText = `${contentBox.value.length} characters`;
-                    }
-                    if (data.images) studioImages = data.images;
-                    if (data.videos) studioVideos = data.videos;
-
-                    document.getElementById('img-count').innerText = studioImages.length;
-                    document.getElementById('vid-count').innerText = studioVideos.length;
-
-                    document.getElementById('images-grid').innerHTML = studioImages.map(img => `
-                        <div onclick="selectMediaItem('${img.url}')" class="cursor-pointer rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-                            <img src="${img.url}" class="w-full h-24 object-cover">
-                            <div class="p-1 text-[10px] text-center text-slate-300">${img.label}</div>
-                        </div>
-                    `).join('');
-
-                    document.getElementById('videos-grid').innerHTML = studioVideos.map(vid => `
-                        <div onclick="selectMediaItem('${vid.url}')" class="cursor-pointer rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-                            <video src="${vid.url}" muted class="w-full h-24 object-cover"></video>
-                            <div class="p-1 text-[10px] text-center text-slate-300">${vid.label}</div>
-                        </div>
-                    `).join('');
-
-                    if (studioImages.length > 0) selectMediaItem(studioImages[0].url);
-                }
-            } catch (err) {
-                alert('AI error: ' + err.message);
-            }
-        }
-
-        async function loadAccounts() {
-            try {
-                const res = await fetch('/api/accounts');
-                linkedAccounts = await res.json();
-                const linkedMap = {};
-                linkedAccounts.forEach(a => { linkedMap[a.platform] = a; });
-
-                document.getElementById('accounts-list').innerHTML = ALL_PLATFORMS.map(p => {
-                    const acc = linkedMap[p.id];
-                    if (acc) {
-                        return `<div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-3 flex items-center justify-between">
-                            <div class="flex items-center gap-2"><i class="${p.icon} text-emerald-400"></i><span class="text-xs font-semibold">${p.label} (${acc.account_name})</span></div>
-                            <div class="flex items-center gap-1">
-                                <button onclick="openLinkModal('${p.id}')" title="Relink Account" class="text-slate-400 hover:text-indigo-400 text-xs px-2 py-1"><i class="fa-solid fa-rotate"></i></button>
-                                <button onclick="unlinkAccount('${p.id}')" title="Disconnect Account" class="text-slate-500 hover:text-red-400 text-xs px-2 py-1"><i class="fa-solid fa-trash"></i></button>
-                            </div>
-                        </div>`;
-                    }
-                    return `<div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                        <div class="flex items-center gap-2"><i class="${p.icon} text-slate-500"></i><span class="text-xs text-slate-400">${p.label}</span></div>
-                        <button onclick="openLinkModal('${p.id}')" class="px-2 py-1 bg-slate-800 hover:bg-indigo-600 text-xs rounded-lg transition">Connect</button>
-                    </div>`;
-                }).join('');
-
-                selectedPlatforms = linkedAccounts.map(a => a.platform);
-                if (selectedPlatforms.length === 0 && linkedAccounts.length > 0) {
-                    selectedPlatforms = [linkedAccounts[0].platform];
-                }
-
-                document.getElementById('platform-selectors').innerHTML = ALL_PLATFORMS.map(p => {
-                    if (!linkedMap[p.id]) return '';
-                    const isSel = selectedPlatforms.includes(p.id);
-                    return `<button onclick="togglePlat('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium ${isSel ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}"><i class="${p.icon} mr-1"></i>${p.label}</button>`;
-                }).join('');
-            } catch (err) {
-                console.error(err);
-            }
-        }
-
-        function togglePlat(p) {
-            const idx = selectedPlatforms.indexOf(p);
-            if (idx > -1 && selectedPlatforms.length > 1) selectedPlatforms.splice(idx, 1);
-            else if (idx === -1) selectedPlatforms.push(p);
-            loadAccounts();
-        }
-
-        async function unlinkAccount(p) {
-            if (!confirm(`Are you sure you want to disconnect ${p}? It will remain unlinked until you reconnect it.`)) return;
-            await fetch(`/api/accounts/${p}`, { method: 'DELETE' });
-            loadAccounts();
-        }
-
-        async function loadPosts() {
-            const container = document.getElementById('posts-container');
-            try {
-                const res = await fetch('/api/posts');
-                const posts = await res.json();
-                if (!posts || posts.length === 0) {
-                    container.innerHTML = '<div class="text-center py-6 text-slate-500 text-xs">No posts in queue.</div>';
-                    return;
-                }
-                container.innerHTML = posts.map(post => `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex justify-between items-center">
-                        <div class="space-y-1">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${post.status === 'sent' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-indigo-500/20 text-indigo-400'} uppercase">${post.status}</span>
-                            <p class="text-xs text-slate-200">${escapeHtml(post.content)}</p>
-                        </div>
-                        <button onclick="deletePost('${post.id}')" class="text-slate-500 hover:text-red-400 text-xs"><i class="fa-solid fa-trash"></i></button>
-                    </div>
-                `).join('');
-            } catch (err) {
-                container.innerHTML = '<div class="text-center py-6 text-red-400 text-xs">Error loading posts.</div>';
-            }
-        }
-
-        async function savePost(status) {
-            const content = contentBox.value.trim();
-            if (!content) { alert('Enter content'); return; }
-            try {
-                await fetch('/api/posts', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        content,
-                        platforms: selectedPlatforms,
-                        status,
-                        scheduled_date: new Date().toISOString(),
-                        media_url: mediaUrlInput.value.trim()
-                    })
-                });
-                contentBox.value = '';
-                mediaUrlInput.value = '';
-                loadPosts();
-            } catch (err) {
-                alert('Error: ' + err.message);
-            }
-        }
-
-        async function deletePost(id) {
-            await fetch(`/api/posts/${id}`, { method: 'DELETE' });
-            loadPosts();
-        }
-
-        function escapeHtml(str) {
-            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-
-        (async () => {
-            updateAuthUI();
-            if (currentUser) {
-                await loadAccounts();
-                await loadPosts();
-            }
-        })();
-    </script>
-</body>
-
-</html>
+    <!-- Right 2 Columns: Composer & Scheduled Queue -->
+    <div class="lg:col-span-2 space-y-6">
+      <section class="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+        <h2 class="text-base font-semibold text-white">Schedule New Post</h2>
+        <form id="post-form" class="space-y-4">
+          <textarea id="post-content" rows="4" required placeholder="Write your post caption..."
+            class="w-full rounded-xl bg-slate-950 border border-slate
