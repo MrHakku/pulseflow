@@ -99,6 +99,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // 1. Auth: Register
     if ((path === '/api/auth/register' || path === '/api/register') && request.method === 'POST') {
       try {
         await ensureTablesAndDevUser(env.DB);
@@ -141,6 +142,7 @@ export default {
       }
     }
 
+    // 2. Auth: Sign In
     if ((path === '/api/auth/login' || path === '/api/login') && request.method === 'POST') {
       try {
         await ensureTablesAndDevUser(env.DB);
@@ -173,6 +175,7 @@ export default {
       }
     }
 
+    // 3. Auth: Verify Current Session
     if ((path === '/api/auth/verify' || path === '/api/auth/me' || path === '/api/auth/session') && request.method === 'GET') {
       const user = await getAuthenticatedUser(request);
       if (!user) {
@@ -181,6 +184,7 @@ export default {
       return jsonResponse({ authenticated: true, user });
     }
 
+    // 4. Auth: Logout
     if (path === '/api/auth/logout' && request.method === 'POST') {
       return jsonResponse(
         { success: true, authenticated: false },
@@ -189,6 +193,7 @@ export default {
       );
     }
 
+    // 5. API: Connected Social Accounts
     if (path === '/api/accounts' && request.method === 'GET') {
       try {
         await ensureTablesAndDevUser(env.DB);
@@ -201,11 +206,13 @@ export default {
       }
     }
 
+    // 6. API: Posts Management (src/posts.js)
     if (path === '/api/posts' || path.startsWith('/api/posts/')) {
       const postsRes = await handlePosts(request, env, url);
       if (postsRes) return postsRes;
     }
 
+    // 7. API: Workers AI Generation (Images / Text)
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
         const { prompt, type } = await request.json();
@@ -232,6 +239,7 @@ export default {
       }
     }
 
+    // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
     if (path === '/api/auth/youtube' && request.method === 'GET') {
       if (!env.YOUTUBE_CLIENT_ID) {
         return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
@@ -276,6 +284,7 @@ export default {
       return Response.redirect(authUrl.toString(), 302);
     }
 
+    // 9. API: OAuth Callback Handler
     if (path === '/api/auth/callback') {
       const code = url.searchParams.get('code');
       const state = url.searchParams.get('state');
@@ -293,9 +302,7 @@ export default {
         if (state === 'youtube' && code) {
           const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               code,
               client_id: env.YOUTUBE_CLIENT_ID,
@@ -320,9 +327,7 @@ export default {
         if (state === 'linkedin' && code) {
           const tokenRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
               grant_type: 'authorization_code',
               code,
@@ -399,10 +404,12 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
+    // 10. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
+    // 11. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
