@@ -35,7 +35,14 @@ function parseCookies(request) {
 
 async function createSessionToken(user) {
   const payload = btoa(JSON.stringify({ id: user.id, email: user.email, name: user.name }));
-  const sig = await sha256Hex(`${payload}:pulseflow-session-v1`); return `${payload}.${sig}`; }  async function verifySessionToken(token) { if (!token \vert{}\vert{} !token.includes('.')) return null; const [payload, sig] = token.split('.'); const expectedSig = await sha256Hex(`${payload}:pulseflow-session-v1`);
+  const sig = await sha256Hex(`${payload}:pulseflow-session-v1`);
+  return `${payload}.${sig}`;
+}
+
+async function verifySessionToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expectedSig = await sha256Hex(`${payload}:pulseflow-session-v1`);
   if (sig !== expectedSig) return null;
   try {
     return JSON.parse(atob(payload));
@@ -161,7 +168,83 @@ export default {
         return jsonResponse(
           { success: true, authenticated: true, token, user },
           200,
-          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` } ); } catch (err) { return jsonResponse({ error: err.message \vert{}\vert{} 'Sign in failed.' }, 500); } }  // 3. Auth: Verify Current Session if ((path === '/api/auth/verify' \vert{}\vert{} path === '/api/auth/me' \vert{}\vert{} path === '/api/auth/session') && request.method === 'GET') { const user = await getAuthenticatedUser(request); if (!user) { return jsonResponse({ authenticated: false, user: null }, 401); } return jsonResponse({ authenticated: true, user }); }  // 4. Auth: Logout if (path === '/api/auth/logout' && request.method === 'POST') { return jsonResponse( { success: true, authenticated: false }, 200, { 'Set-Cookie': 'pf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } ); }  // 5. API: Connected Social Accounts if (path === '/api/accounts' && request.method === 'GET') { try { await ensureTablesAndDevUser(env.DB); const { results } = await env.DB.prepare( 'SELECT platform, account_name, account_id, connected_at FROM accounts' ).all(); return jsonResponse(results ?? []); } catch (err) { return jsonResponse({ error: err.message }, 500); } }  // 6. API: Posts Management (src/posts.js) if (path === '/api/posts' \vert{}\vert{} path.startsWith('/api/posts/')) { const postsRes = await handlePosts(request, env, url); if (postsRes) return postsRes; }  // 7. API: Workers AI Generation (Images / Text) if (path === '/api/ai/generate' && request.method === 'POST') { try { const { prompt, type } = await request.json(); if (!prompt) { return jsonResponse({ error: 'Prompt is required.' }, 400); }  if (type === 'image') { const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', { prompt, num_steps: 20, width: 1024, height: 1024, }); return new Response(response, { headers: { 'Content-Type': 'image/png' } }); }  const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'user', content: prompt }], }); return jsonResponse(response); } catch (err) { return jsonResponse({ error: err.message }, 500); } }  // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta) if (path === '/api/auth/youtube' && request.method === 'GET') { if (!env.YOUTUBE_CLIENT_ID) { return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500); } const redirectUri = `${url.origin}/api/auth/callback`;
+          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
+        );
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Sign in failed.' }, 500);
+      }
+    }
+
+    // 3. Auth: Verify Current Session
+    if ((path === '/api/auth/verify' || path === '/api/auth/me' || path === '/api/auth/session') && request.method === 'GET') {
+      const user = await getAuthenticatedUser(request);
+      if (!user) {
+        return jsonResponse({ authenticated: false, user: null }, 401);
+      }
+      return jsonResponse({ authenticated: true, user });
+    }
+
+    // 4. Auth: Logout
+    if (path === '/api/auth/logout' && request.method === 'POST') {
+      return jsonResponse(
+        { success: true, authenticated: false },
+        200,
+        { 'Set-Cookie': 'pf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' }
+      );
+    }
+
+    // 5. API: Connected Social Accounts
+    if (path === '/api/accounts' && request.method === 'GET') {
+      try {
+        await ensureTablesAndDevUser(env.DB);
+        const { results } = await env.DB.prepare(
+          'SELECT platform, account_name, account_id, connected_at FROM accounts'
+        ).all();
+        return jsonResponse(results ?? []);
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // 6. API: Posts Management (src/posts.js)
+    if (path === '/api/posts' || path.startsWith('/api/posts/')) {
+      const postsRes = await handlePosts(request, env, url);
+      if (postsRes) return postsRes;
+    }
+
+    // 7. API: Workers AI Generation (Images / Text)
+    if (path === '/api/ai/generate' && request.method === 'POST') {
+      try {
+        const { prompt, type } = await request.json();
+        if (!prompt) {
+          return jsonResponse({ error: 'Prompt is required.' }, 400);
+        }
+
+        if (type === 'image') {
+          const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
+            prompt,
+            num_steps: 20,
+            width: 1024,
+            height: 1024,
+          });
+          return new Response(response, { headers: { 'Content-Type': 'image/png' } });
+        }
+
+        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [{ role: 'user', content: prompt }],
+        });
+        return jsonResponse(response);
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
+    if (path === '/api/auth/youtube' && request.method === 'GET') {
+      if (!env.YOUTUBE_CLIENT_ID) {
+        return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
+      }
+      const redirectUri = `${url.origin}/api/auth/callback`;
       const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       authUrl.searchParams.set('client_id', env.YOUTUBE_CLIENT_ID);
       authUrl.searchParams.set('redirect_uri', redirectUri);
@@ -177,7 +260,21 @@ export default {
       if (!env.LINKEDIN_CLIENT_ID) {
         return jsonResponse({ error: 'LINKEDIN_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
       }
-      const redirectUri = `${url.origin}/api/auth/callback`; const authUrl = new URL('https://www.linkedin.com/oauth/v2/authorization'); authUrl.searchParams.set('response_type', 'code'); authUrl.searchParams.set('client_id', env.LINKEDIN_CLIENT_ID); authUrl.searchParams.set('redirect_uri', redirectUri); authUrl.searchParams.set('scope', 'openid profile email w_member_social'); authUrl.searchParams.set('state', 'linkedin'); return Response.redirect(authUrl.toString(), 302); }  if (path === '/api/auth/meta' && request.method === 'GET') { if (!env.META_APP_ID) { return jsonResponse({ error: 'META_APP_ID is missing in Cloudflare secrets.' }, 500); } const redirectUri = `${url.origin}/api/auth/callback`;
+      const redirectUri = `${url.origin}/api/auth/callback`;
+      const authUrl = new URL('https://www.linkedin.com/oauth/v2/authorization');
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('client_id', env.LINKEDIN_CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('scope', 'openid profile email w_member_social');
+      authUrl.searchParams.set('state', 'linkedin');
+      return Response.redirect(authUrl.toString(), 302);
+    }
+
+    if (path === '/api/auth/meta' && request.method === 'GET') {
+      if (!env.META_APP_ID) {
+        return jsonResponse({ error: 'META_APP_ID is missing in Cloudflare secrets.' }, 500);
+      }
+      const redirectUri = `${url.origin}/api/auth/callback`;
       const authUrl = new URL('https://www.facebook.com/v26.0/dialog/oauth');
       authUrl.searchParams.set('client_id', env.META_APP_ID);
       authUrl.searchParams.set('redirect_uri', redirectUri);
@@ -194,7 +291,10 @@ export default {
       const errorDesc = url.searchParams.get('error_description') || url.searchParams.get('error');
 
       if (errorDesc) {
-        return new Response(`OAuth Error: ${errorDesc}`, { status: 400 }); }  const redirectUri = `${url.origin}/api/auth/callback`;
+        return new Response(`OAuth Error: ${errorDesc}`, { status: 400 });
+      }
+
+      const redirectUri = `${url.origin}/api/auth/callback`;
 
       try {
         await ensureTablesAndDevUser(env.DB);
@@ -290,4 +390,64 @@ export default {
                 <p class="text-xs text-slate-400">Successfully linked to your PulseFlow dashboard. Closing window...</p>
             </div>
             <script>
-                setTimeout(()
+                setTimeout(() => {
+                    if (window.opener) {
+                        window.opener.location.reload();
+                        window.close();
+                    } else {
+                        window.location.href = '/dashboard.html';
+                    }
+                }, 1200);
+            </script>
+        </body>
+        </html>
+      `, { headers: { 'Content-Type': 'text/html' } });
+    }
+
+    // 10. Always return JSON 404 for unknown /api/* routes
+    if (path.startsWith('/api/')) {
+      return jsonResponse({ error: `API route not found: ${path}` }, 404);
+    }
+
+    // 11. Static Assets & Clean Routes
+    try {
+      const cleanRoutes = {
+        '/dashboard': '/dashboard.html',
+        '/privacypolicy': '/privacypolicy.html',
+        '/terms': '/terms.html',
+      };
+      const targetPath = cleanRoutes[path] || path;
+      const assetRequest = new Request(new URL(targetPath, request.url), request);
+      const assetResponse = await env.ASSETS.fetch(assetRequest);
+
+      if (assetResponse.status === 404 && path !== '/') {
+        return env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request));
+      }
+      return assetResponse;
+    } catch (e) {
+      return new Response('Not Found', { status: 404 });
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      try {
+        await ensureTablesAndDevUser(env.DB);
+        const nowIso = new Date().toISOString();
+        const { results } = await env.DB.prepare(
+          "SELECT id, scheduled_date FROM posts WHERE status = 'queue'"
+        ).all();
+
+        for (const post of results || []) {
+          if (post.scheduled_date && new Date(post.scheduled_date).toISOString() <= nowIso) {
+            await env.DB.prepare(
+              "UPDATE posts SET status = 'published' WHERE id = ?"
+            ).bind(post.id).run();
+          }
+        }
+      } catch (err) {
+        console.error('Scheduled queue error:', err.message);
+      }
+    })());
+  },
+};
