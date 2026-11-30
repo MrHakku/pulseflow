@@ -4,11 +4,14 @@ compatibility_date = "2024-03-20"
 
 [assets]
 directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/dashboard", "/privacypolicy", "/terms"]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "pulseflow_db"
-database_id = "56fbe5ac-de37-4b6b-aae6-32fc79ae79e2"
+database_id = "your-d1-database-id"
+
 [ai]
 binding = "AI"
 
@@ -25,4 +28,3 @@ persist = true
 
 [observability.traces]
 enabled = true
-
