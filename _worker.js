@@ -35,14 +35,7 @@ function parseCookies(request) {
 
 async function createSessionToken(user) {
   const payload = btoa(JSON.stringify({ id: user.id, email: user.email, name: user.name }));
-  const sig = await sha256Hex(`${payload}:pulseflow-session-v1`);
-  return `${payload}.${sig}`;
-}
-
-async function verifySessionToken(token) {
-  if (!token || !token.includes('.')) return null;
-  const [payload, sig] = token.split('.');
-  const expectedSig = await sha256Hex(`${payload}:pulseflow-session-v1`);
+  const sig = await sha256Hex(`${payload}:pulseflow-session-v1`); return `${payload}.${sig}`; }  async function verifySessionToken(token) { if (!token \vert{}\vert{} !token.includes('.')) return null; const [payload, sig] = token.split('.'); const expectedSig = await sha256Hex(`${payload}:pulseflow-session-v1`);
   if (sig !== expectedSig) return null;
   try {
     return JSON.parse(atob(payload));
@@ -168,83 +161,7 @@ export default {
         return jsonResponse(
           { success: true, authenticated: true, token, user },
           200,
-          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
-        );
-      } catch (err) {
-        return jsonResponse({ error: err.message || 'Sign in failed.' }, 500);
-      }
-    }
-
-    // 3. Auth: Verify Current Session
-    if ((path === '/api/auth/verify' || path === '/api/auth/me' || path === '/api/auth/session') && request.method === 'GET') {
-      const user = await getAuthenticatedUser(request);
-      if (!user) {
-        return jsonResponse({ authenticated: false, user: null }, 401);
-      }
-      return jsonResponse({ authenticated: true, user });
-    }
-
-    // 4. Auth: Logout
-    if (path === '/api/auth/logout' && request.method === 'POST') {
-      return jsonResponse(
-        { success: true, authenticated: false },
-        200,
-        { 'Set-Cookie': 'pf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' }
-      );
-    }
-
-    // 5. API: Connected Social Accounts
-    if (path === '/api/accounts' && request.method === 'GET') {
-      try {
-        await ensureTablesAndDevUser(env.DB);
-        const { results } = await env.DB.prepare(
-          'SELECT platform, account_name, account_id, connected_at FROM accounts'
-        ).all();
-        return jsonResponse(results ?? []);
-      } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
-      }
-    }
-
-    // 6. API: Posts Management (src/posts.js)
-    if (path === '/api/posts' || path.startsWith('/api/posts/')) {
-      const postsRes = await handlePosts(request, env, url);
-      if (postsRes) return postsRes;
-    }
-
-    // 7. API: Workers AI Generation (Images / Text)
-    if (path === '/api/ai/generate' && request.method === 'POST') {
-      try {
-        const { prompt, type } = await request.json();
-        if (!prompt) {
-          return jsonResponse({ error: 'Prompt is required.' }, 400);
-        }
-
-        if (type === 'image') {
-          const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
-            prompt,
-            num_steps: 20,
-            width: 1024,
-            height: 1024,
-          });
-          return new Response(response, { headers: { 'Content-Type': 'image/png' } });
-        }
-
-        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-          messages: [{ role: 'user', content: prompt }],
-        });
-        return jsonResponse(response);
-      } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
-      }
-    }
-
-    // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
-    if (path === '/api/auth/youtube' && request.method === 'GET') {
-      if (!env.YOUTUBE_CLIENT_ID) {
-        return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
-      }
-      const redirectUri = `${url.origin}/api/auth/callback`;
+          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` } ); } catch (err) { return jsonResponse({ error: err.message \vert{}\vert{} 'Sign in failed.' }, 500); } }  // 3. Auth: Verify Current Session if ((path === '/api/auth/verify' \vert{}\vert{} path === '/api/auth/me' \vert{}\vert{} path === '/api/auth/session') && request.method === 'GET') { const user = await getAuthenticatedUser(request); if (!user) { return jsonResponse({ authenticated: false, user: null }, 401); } return jsonResponse({ authenticated: true, user }); }  // 4. Auth: Logout if (path === '/api/auth/logout' && request.method === 'POST') { return jsonResponse( { success: true, authenticated: false }, 200, { 'Set-Cookie': 'pf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } ); }  // 5. API: Connected Social Accounts if (path === '/api/accounts' && request.method === 'GET') { try { await ensureTablesAndDevUser(env.DB); const { results } = await env.DB.prepare( 'SELECT platform, account_name, account_id, connected_at FROM accounts' ).all(); return jsonResponse(results ?? []); } catch (err) { return jsonResponse({ error: err.message }, 500); } }  // 6. API: Posts Management (src/posts.js) if (path === '/api/posts' \vert{}\vert{} path.startsWith('/api/posts/')) { const postsRes = await handlePosts(request, env, url); if (postsRes) return postsRes; }  // 7. API: Workers AI Generation (Images / Text) if (path === '/api/ai/generate' && request.method === 'POST') { try { const { prompt, type } = await request.json(); if (!prompt) { return jsonResponse({ error: 'Prompt is required.' }, 400); }  if (type === 'image') { const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', { prompt, num_steps: 20, width: 1024, height: 1024, }); return new Response(response, { headers: { 'Content-Type': 'image/png' } }); }  const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'user', content: prompt }], }); return jsonResponse(response); } catch (err) { return jsonResponse({ error: err.message }, 500); } }  // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta) if (path === '/api/auth/youtube' && request.method === 'GET') { if (!env.YOUTUBE_CLIENT_ID) { return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500); } const redirectUri = `${url.origin}/api/auth/callback`;
       const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       authUrl.searchParams.set('client_id', env.YOUTUBE_CLIENT_ID);
       authUrl.searchParams.set('redirect_uri', redirectUri);
@@ -260,21 +177,7 @@ export default {
       if (!env.LINKEDIN_CLIENT_ID) {
         return jsonResponse({ error: 'LINKEDIN_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
       }
-      const redirectUri = `${url.origin}/api/auth/callback`;
-      const authUrl = new URL('https://www.linkedin.com/oauth/v2/authorization');
-      authUrl.searchParams.set('response_type', 'code');
-      authUrl.searchParams.set('client_id', env.LINKEDIN_CLIENT_ID);
-      authUrl.searchParams.set('redirect_uri', redirectUri);
-      authUrl.searchParams.set('scope', 'openid profile email w_member_social');
-      authUrl.searchParams.set('state', 'linkedin');
-      return Response.redirect(authUrl.toString(), 302);
-    }
-
-    if (path === '/api/auth/meta' && request.method === 'GET') {
-      if (!env.META_APP_ID) {
-        return jsonResponse({ error: 'META_APP_ID is missing in Cloudflare secrets.' }, 500);
-      }
-      const redirectUri = `${url.origin}/api/auth/callback`;
+      const redirectUri = `${url.origin}/api/auth/callback`; const authUrl = new URL('https://www.linkedin.com/oauth/v2/authorization'); authUrl.searchParams.set('response_type', 'code'); authUrl.searchParams.set('client_id', env.LINKEDIN_CLIENT_ID); authUrl.searchParams.set('redirect_uri', redirectUri); authUrl.searchParams.set('scope', 'openid profile email w_member_social'); authUrl.searchParams.set('state', 'linkedin'); return Response.redirect(authUrl.toString(), 302); }  if (path === '/api/auth/meta' && request.method === 'GET') { if (!env.META_APP_ID) { return jsonResponse({ error: 'META_APP_ID is missing in Cloudflare secrets.' }, 500); } const redirectUri = `${url.origin}/api/auth/callback`;
       const authUrl = new URL('https://www.facebook.com/v26.0/dialog/oauth');
       authUrl.searchParams.set('client_id', env.META_APP_ID);
       authUrl.searchParams.set('redirect_uri', redirectUri);
@@ -291,10 +194,7 @@ export default {
       const errorDesc = url.searchParams.get('error_description') || url.searchParams.get('error');
 
       if (errorDesc) {
-        return new Response(`OAuth Error: ${errorDesc}`, { status: 400 });
-      }
-
-      const redirectUri = `${url.origin}/api/auth/callback`;
+        return new Response(`OAuth Error: ${errorDesc}`, { status: 400 }); }  const redirectUri = `${url.origin}/api/auth/callback`;
 
       try {
         await ensureTablesAndDevUser(env.DB);
@@ -302,4 +202,92 @@ export default {
         if (state === 'youtube' && code) {
           const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
             method: 'POST',
-            headers: { 'Content-Type': 'application
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              code,
+              client_id: env.YOUTUBE_CLIENT_ID,
+              client_secret: env.YOUTUBE_CLIENT_SECRET,
+              redirect_uri: redirectUri,
+              grant_type: 'authorization_code',
+            }),
+          });
+          const tokenData = await tokenRes.json();
+          if (tokenData.access_token) {
+            await env.DB.prepare(
+              `INSERT INTO accounts (platform, account_name, account_id, access_token, refresh_token)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(platform) DO UPDATE SET
+                 access_token = excluded.access_token,
+                 refresh_token = COALESCE(excluded.refresh_token, accounts.refresh_token),
+                 connected_at = CURRENT_TIMESTAMP`
+            ).bind('youtube', 'YouTube Channel', 'yt-connected', tokenData.access_token, tokenData.refresh_token || null).run();
+          }
+        }
+
+        if (state === 'linkedin' && code) {
+          const tokenRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              grant_type: 'authorization_code',
+              code,
+              client_id: env.LINKEDIN_CLIENT_ID,
+              client_secret: env.LINKEDIN_CLIENT_SECRET,
+              redirect_uri: redirectUri,
+            }),
+          });
+          const tokenData = await tokenRes.json();
+          if (tokenData.access_token) {
+            await env.DB.prepare(
+              `INSERT INTO accounts (platform, account_name, account_id, access_token)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(platform) DO UPDATE SET
+                 access_token = excluded.access_token,
+                 connected_at = CURRENT_TIMESTAMP`
+            ).bind('linkedin', 'LinkedIn Profile', 'li-connected', tokenData.access_token).run();
+          }
+        }
+
+        if (state === 'meta' && code) {
+          const tokenUrl = new URL('https://graph.facebook.com/v26.0/oauth/access_token');
+          tokenUrl.searchParams.set('client_id', env.META_APP_ID);
+          tokenUrl.searchParams.set('client_secret', env.META_APP_SECRET);
+          tokenUrl.searchParams.set('redirect_uri', redirectUri);
+          tokenUrl.searchParams.set('code', code);
+
+          const tokenRes = await fetch(tokenUrl.toString());
+          const tokenData = await tokenRes.json();
+          if (tokenData.access_token) {
+            const meRes = await fetch(`https://graph.facebook.com/v26.0/me?fields=id,name&access_token=${encodeURIComponent(tokenData.access_token)}`);
+            const meData = await meRes.json();
+            await env.DB.prepare(
+              `INSERT INTO accounts (platform, account_name, account_id, access_token)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(platform) DO UPDATE SET
+                 account_name = excluded.account_name,
+                 account_id = excluded.account_id,
+                 access_token = excluded.access_token,
+                 connected_at = CURRENT_TIMESTAMP`
+            ).bind('meta', meData.name || 'Meta Account', meData.id || 'meta-connected', tokenData.access_token).run();
+          }
+        }
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+
+      return new Response(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <title>Authentication Successful - PulseFlow</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+        </head>
+        <body class="bg-slate-950 text-slate-100 flex items-center justify-center h-screen m-0 font-sans">
+            <div class="text-center space-y-3 p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl max-w-sm w-full">
+                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-xl">✓</div>
+                <h2 class="text-lg font-bold">Account Connected!</h2>
+                <p class="text-xs text-slate-400">Successfully linked to your PulseFlow dashboard. Closing window...</p>
+            </div>
+            <script>
+                setTimeout(()
