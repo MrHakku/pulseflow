@@ -1,3 +1,5 @@
+import { handlePosts, ensurePostsTable } from './src/posts.js';
+
 const DEV_EMAIL = 'dev@sangitshrestha.com.np';
 const DEV_PASS = 'dev123';
 const DEV_NAME = 'Developer';
@@ -80,16 +82,9 @@ async function ensureTablesAndDevUser(db) {
       refresh_token TEXT,
       connected_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS posts (
-      id TEXT PRIMARY KEY,
-      content TEXT NOT NULL,
-      platforms TEXT NOT NULL,
-      scheduled_date TEXT NOT NULL,
-      status TEXT DEFAULT 'queue',
-      media_url TEXT,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )`),
   ]);
+
+  await ensurePostsTable(db);
 
   const devHash = await sha256Hex(DEV_PASS);
   await db.prepare(
@@ -211,34 +206,10 @@ export default {
       }
     }
 
-    // 6. API: Posts Management
-    if (path === '/api/posts') {
-      try {
-        await ensureTablesAndDevUser(env.DB);
-        if (request.method === 'GET') {
-          const { results } = await env.DB.prepare(
-            'SELECT * FROM posts ORDER BY created_at DESC'
-          ).all();
-          return jsonResponse(results ?? []);
-        }
-        if (request.method === 'POST') {
-          const body = await request.json();
-          const id = crypto.randomUUID();
-          await env.DB.prepare(
-            'INSERT INTO posts (id, content, platforms, scheduled_date, status, media_url) VALUES (?, ?, ?, ?, ?, ?)'
-          ).bind(
-            id,
-            body.content,
-            JSON.stringify(body.platforms || []),
-            body.scheduled_date || new Date().toISOString(),
-            body.status || 'queue',
-            body.media_url || null
-          ).run();
-          return jsonResponse({ success: true, id });
-        }
-      } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
-      }
+    // 6. API: Posts Management (src/posts.js)
+    if (path === '/api/posts' || path.startsWith('/api/posts/')) {
+      const postsRes = await handlePosts(request, env, url);
+      if (postsRes) return postsRes;
     }
 
     // 7. API: Workers AI Generation (Images / Text)
@@ -331,130 +302,4 @@ export default {
         if (state === 'youtube' && code) {
           const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              code,
-              client_id: env.YOUTUBE_CLIENT_ID,
-              client_secret: env.YOUTUBE_CLIENT_SECRET,
-              redirect_uri: redirectUri,
-              grant_type: 'authorization_code',
-            }),
-          });
-          const tokenData = await tokenRes.json();
-          if (tokenData.access_token) {
-            await env.DB.prepare(
-              `INSERT INTO accounts (platform, account_name, account_id, access_token, refresh_token)
-               VALUES (?, ?, ?, ?, ?)
-               ON CONFLICT(platform) DO UPDATE SET
-                 access_token = excluded.access_token,
-                 refresh_token = COALESCE(excluded.refresh_token, accounts.refresh_token),
-                 connected_at = CURRENT_TIMESTAMP`
-            ).bind('youtube', 'YouTube Channel', 'yt-connected', tokenData.access_token, tokenData.refresh_token || null).run();
-          }
-        }
-
-        if (state === 'linkedin' && code) {
-          const tokenRes = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              grant_type: 'authorization_code',
-              code,
-              client_id: env.LINKEDIN_CLIENT_ID,
-              client_secret: env.LINKEDIN_CLIENT_SECRET,
-              redirect_uri: redirectUri,
-            }),
-          });
-          const tokenData = await tokenRes.json();
-          if (tokenData.access_token) {
-            await env.DB.prepare(
-              `INSERT INTO accounts (platform, account_name, account_id, access_token)
-               VALUES (?, ?, ?, ?)
-               ON CONFLICT(platform) DO UPDATE SET
-                 access_token = excluded.access_token,
-                 connected_at = CURRENT_TIMESTAMP`
-            ).bind('linkedin', 'LinkedIn Profile', 'li-connected', tokenData.access_token).run();
-          }
-        }
-
-        if (state === 'meta' && code) {
-          const tokenUrl = new URL('https://graph.facebook.com/v26.0/oauth/access_token');
-          tokenUrl.searchParams.set('client_id', env.META_APP_ID);
-          tokenUrl.searchParams.set('client_secret', env.META_APP_SECRET);
-          tokenUrl.searchParams.set('redirect_uri', redirectUri);
-          tokenUrl.searchParams.set('code', code);
-
-          const tokenRes = await fetch(tokenUrl.toString());
-          const tokenData = await tokenRes.json();
-          if (tokenData.access_token) {
-            const meRes = await fetch(`https://graph.facebook.com/v26.0/me?fields=id,name&access_token=${encodeURIComponent(tokenData.access_token)}`);
-            const meData = await meRes.json();
-            await env.DB.prepare(
-              `INSERT INTO accounts (platform, account_name, account_id, access_token)
-               VALUES (?, ?, ?, ?)
-               ON CONFLICT(platform) DO UPDATE SET
-                 account_name = excluded.account_name,
-                 account_id = excluded.account_id,
-                 access_token = excluded.access_token,
-                 connected_at = CURRENT_TIMESTAMP`
-            ).bind('meta', meData.name || 'Meta Account', meData.id || 'meta-connected', tokenData.access_token).run();
-          }
-        }
-      } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
-      }
-
-      return new Response(`
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <title>Authentication Successful - PulseFlow</title>
-            <script src="https://cdn.tailwindcss.com"></script>
-        </head>
-        <body class="bg-slate-950 text-slate-100 flex items-center justify-center h-screen m-0 font-sans">
-            <div class="text-center space-y-3 p-8 bg-slate-900 border border-slate-800 rounded-2xl shadow-xl max-w-sm w-full">
-                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-xl">✓</div>
-                <h2 class="text-lg font-bold">Account Connected!</h2>
-                <p class="text-xs text-slate-400">Successfully linked to your PulseFlow dashboard. Closing window...</p>
-            </div>
-            <script>
-                setTimeout(() => {
-                    if (window.opener) {
-                        window.opener.location.reload();
-                        window.close();
-                    } else {
-                        window.location.href = '/dashboard.html';
-                    }
-                }, 1200);
-            </script>
-        </body>
-        </html>
-      `, { headers: { 'Content-Type': 'text/html' } });
-    }
-
-    // 10. Always return JSON 404 for unknown /api/* routes
-    if (path.startsWith('/api/')) {
-      return jsonResponse({ error: `API route not found: ${path}` }, 404);
-    }
-
-    // 11. Static Assets & Clean Routes
-    try {
-      const cleanRoutes = {
-        '/dashboard': '/dashboard.html',
-        '/privacypolicy': '/privacypolicy.html',
-        '/terms': '/terms.html',
-      };
-      const targetPath = cleanRoutes[path] || path;
-      const assetRequest = new Request(new URL(targetPath, request.url), request);
-      const assetResponse = await env.ASSETS.fetch(assetRequest);
-
-      if (assetResponse.status === 404 && path !== '/') {
-        return env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request));
-      }
-      return assetResponse;
-    } catch (e) {
-      return new Response('Not Found', { status: 404 });
-    }
-  },
-};
+            headers: { 'Content-Type': 'application
