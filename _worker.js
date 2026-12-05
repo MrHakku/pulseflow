@@ -1,8 +1,8 @@
 import { handlePosts, ensurePostsTable } from './src/posts.js';
 
-const DEV_EMAIL = 'dev@sangitshrestha.com.np';
-const DEV_PASS = 'dev123';
-const DEV_NAME = 'Developer';
+const PLAN_NAME = 'PulseFlow Monthly';
+const PLAN_PRICE_NPR = 300;
+const TRIAL_DAYS = 7;
 
 async function sha256Hex(text) {
   const data = new TextEncoder().encode(text);
@@ -10,6 +10,19 @@ async function sha256Hex(text) {
   return [...new Uint8Array(hashBuffer)]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+function generateSixDigitCode() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
+
+function getSigningSecret(env) {
+  if (!env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET is missing in Cloudflare secrets.');
+  }
+  return env.SESSION_SECRET;
 }
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -33,44 +46,114 @@ function parseCookies(request) {
   return cookies;
 }
 
-async function createSessionToken(user) {
-  const payload = btoa(JSON.stringify({ id: user.id, email: user.email, name: user.name }));
-  const sig = await sha256Hex(`${payload}:pulseflow-session-v1`);
+async function createSessionToken(user, secret) {
+  const payload = btoa(
+    JSON.stringify({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    })
+  );
+  const sig = await sha256Hex(`${payload}:${secret}`);
   return `${payload}.${sig}`;
 }
 
-async function verifySessionToken(token) {
+async function verifySessionToken(token, secret) {
   if (!token || !token.includes('.')) return null;
   const [payload, sig] = token.split('.');
-  const expectedSig = await sha256Hex(`${payload}:pulseflow-session-v1`);
+  const expectedSig = await sha256Hex(`${payload}:${secret}`);
   if (sig !== expectedSig) return null;
   try {
-    return JSON.parse(atob(payload));
+    const parsed = JSON.parse(atob(payload));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
   } catch {
     return null;
   }
 }
 
-async function getAuthenticatedUser(request) {
+async function getAuthenticatedUser(request, env) {
+  const secret = getSigningSecret(env);
   const authHeader = request.headers.get('Authorization') || '';
   if (authHeader.startsWith('Bearer ')) {
-    const user = await verifySessionToken(authHeader.slice(7).trim());
+    const user = await verifySessionToken(authHeader.slice(7).trim(), secret);
     if (user) return user;
   }
   const cookies = parseCookies(request);
   if (cookies.pf_session) {
-    return await verifySessionToken(cookies.pf_session);
+    return await verifySessionToken(cookies.pf_session, secret);
   }
   return null;
 }
 
-async function ensureTablesAndDevUser(db) {
+function buildSubscriptionSummary(userRow) {
+  const now = Date.now();
+  const trialEndsMs = userRow.trial_ends_at ? new Date(userRow.trial_ends_at).getTime() : 0;
+  const periodEndMs = userRow.current_period_end ? new Date(userRow.current_period_end).getTime() : 0;
+
+  let status = userRow.subscription_status || 'trialing';
+  if (status === 'active' && periodEndMs && now > periodEndMs) {
+    status = 'expired';
+  } else if (status === 'trialing' && trialEndsMs && now > trialEndsMs) {
+    status = 'expired';
+  }
+
+  const daysRemaining =
+    status === 'trialing' && trialEndsMs
+      ? Math.max(0, Math.ceil((trialEndsMs - now) / (24 * 60 * 60 * 1000)))
+      : 0;
+
+  return {
+    plan_name: PLAN_NAME,
+    plan_price_npr: PLAN_PRICE_NPR,
+    status,
+    trial_days: TRIAL_DAYS,
+    trial_ends_at: userRow.trial_ends_at || null,
+    current_period_end: userRow.current_period_end || null,
+    days_remaining: daysRemaining,
+    has_access: status === 'active' || status === 'trialing',
+  };
+}
+
+async function sendVerificationEmail(env, toEmail, code) {
+  // Optional: wire Resend if RESEND_API_KEY is configured in Worker secrets
+  if (env.RESEND_API_KEY) {
+    const fromAddr = env.VERIFICATION_FROM_EMAIL || 'noreply@sangitshrestha.com.np';
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [toEmail],
+        subject: 'Verify your PulseFlow email address',
+        text: `Your PulseFlow verification code is ${code}. It expires in 15 minutes. After verifying, you get a 1-week free trial followed by NPR ${PLAN_PRICE_NPR}/month.`,
+      }),
+    });
+  } else {
+    console.log(`[PulseFlow Verification] Email: ${toEmail} | Code: ${code}`);
+  }
+}
+
+async function ensureTables(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
+      email_verified INTEGER DEFAULT 0,
+      verification_code TEXT,
+      verification_expires_at DATETIME,
+      subscription_status TEXT DEFAULT 'trialing',
+      plan_price_npr INTEGER DEFAULT 300,
+      trial_ends_at DATETIME,
+      current_period_end DATETIME,
+      payment_method TEXT,
+      payment_reference TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS accounts (
@@ -85,13 +168,6 @@ async function ensureTablesAndDevUser(db) {
   ]);
 
   await ensurePostsTable(db);
-
-  const devHash = await sha256Hex(DEV_PASS);
-  await db.prepare(
-    `INSERT INTO users (id, email, password_hash, name)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash`
-  ).bind('dev-user-001', DEV_EMAIL, devHash, DEV_NAME).run();
 }
 
 export default {
@@ -99,10 +175,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // 1. Auth: Register
+    // 1. Auth: Register (creates unverified account + sends 6-digit code)
     if ((path === '/api/auth/register' || path === '/api/register') && request.method === 'POST') {
       try {
-        await ensureTablesAndDevUser(env.DB);
+        await ensureTables(env.DB);
         const { email, password, name } = await request.json();
         if (!email || !password) {
           return jsonResponse({ error: 'Email and password are required.' }, 400);
@@ -124,28 +200,37 @@ export default {
         const id = crypto.randomUUID();
         const passwordHash = await sha256Hex(password);
         const displayName = (name && name.trim()) || normalizedEmail.split('@')[0];
+        const code = generateSixDigitCode();
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
         await env.DB.prepare(
-          'INSERT INTO users (id, email, password_hash, name) VALUES (?, ?, ?, ?)'
-        ).bind(id, normalizedEmail, passwordHash, displayName).run();
+          `INSERT INTO users (
+            id, email, password_hash, name, email_verified,
+            verification_code, verification_expires_at, subscription_status, plan_price_npr
+          ) VALUES (?, ?, ?, ?, 0, ?, ?, 'trialing', ?)`
+        ).bind(id, normalizedEmail, passwordHash, displayName, code, expiresAt, PLAN_PRICE_NPR).run();
 
-        const user = { id, email: normalizedEmail, name: displayName };
-        const token = await createSessionToken(user);
+        ctx.waitUntil(sendVerificationEmail(env, normalizedEmail, code));
 
         return jsonResponse(
-          { success: true, authenticated: true, token, user },
-          201,
-          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
+          {
+            success: true,
+            requiresVerification: true,
+            email: normalizedEmail,
+            message: 'Account created. Check your email for the 6-digit verification code.',
+          },
+          201
         );
       } catch (err) {
         return jsonResponse({ error: err.message || 'Registration failed.' }, 500);
       }
     }
 
-    // 2. Auth: Sign In
+    // 2. Auth: Sign In (enforces email verification on login)
     if ((path === '/api/auth/login' || path === '/api/login') && request.method === 'POST') {
       try {
-        await ensureTablesAndDevUser(env.DB);
+        await ensureTables(env.DB);
+        const secret = getSigningSecret(env);
         const { email, password } = await request.json();
         if (!email || !password) {
           return jsonResponse({ error: 'Email and password are required.' }, 400);
@@ -155,18 +240,40 @@ export default {
         const passwordHash = await sha256Hex(password);
 
         const userRow = await env.DB.prepare(
-          'SELECT id, email, name FROM users WHERE email = ? AND password_hash = ?'
+          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr, trial_ends_at, current_period_end
+           FROM users WHERE email = ? AND password_hash = ?`
         ).bind(normalizedEmail, passwordHash).first();
 
         if (!userRow) {
           return jsonResponse({ error: 'Invalid email or password.' }, 401);
         }
 
+        if (!userRow.email_verified) {
+          const code = generateSixDigitCode();
+          const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          await env.DB.prepare(
+            'UPDATE users SET verification_code = ?, verification_expires_at = ? WHERE id = ?'
+          ).bind(code, expiresAt, userRow.id).run();
+
+          ctx.waitUntil(sendVerificationEmail(env, userRow.email, code));
+
+          return jsonResponse(
+            {
+              success: false,
+              requiresVerification: true,
+              email: userRow.email,
+              error: 'Please verify your email address before signing in. A 6-digit code has been sent.',
+            },
+            403
+          );
+        }
+
         const user = { id: userRow.id, email: userRow.email, name: userRow.name };
-        const token = await createSessionToken(user);
+        const token = await createSessionToken(user, secret);
+        const subscription = buildSubscriptionSummary(userRow);
 
         return jsonResponse(
-          { success: true, authenticated: true, token, user },
+          { success: true, authenticated: true, token, user, subscription },
           200,
           { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
         );
@@ -175,16 +282,104 @@ export default {
       }
     }
 
-    // 3. Auth: Verify Current Session
+    // 3. Auth: Verify Email Code & Start 1-Week Free Trial
+    if (path === '/api/auth/verify-email' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+        const secret = getSigningSecret(env);
+        const { email, code } = await request.json();
+        if (!email || !code) {
+          return jsonResponse({ error: 'Email and 6-digit code are required.' }, 400);
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const userRow = await env.DB.prepare(
+          `SELECT id, email, name, verification_code, verification_expires_at, trial_ends_at, subscription_status, plan_price_npr, current_period_end
+           FROM users WHERE email = ?`
+        ).bind(normalizedEmail).first();
+
+        if (!userRow || userRow.verification_code !== String(code).trim()) {
+          return jsonResponse({ error: 'Invalid verification code.' }, 400);
+        }
+
+        if (userRow.verification_expires_at && new Date(userRow.verification_expires_at).getTime() < Date.now()) {
+          return jsonResponse({ error: 'Verification code has expired. Please request a new code.' }, 400);
+        }
+
+        const trialEndsAt =
+          userRow.trial_ends_at ||
+          new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+        await env.DB.prepare(
+          `UPDATE users
+           SET email_verified = 1,
+               verification_code = NULL,
+               verification_expires_at = NULL,
+               trial_ends_at = ?,
+               subscription_status = COALESCE(subscription_status, 'trialing')
+           WHERE id = ?`
+        ).bind(trialEndsAt, userRow.id).run();
+
+        const updatedRow = { ...userRow, email_verified: 1, trial_ends_at: trialEndsAt };
+        const user = { id: updatedRow.id, email: updatedRow.email, name: updatedRow.name };
+        const token = await createSessionToken(user, secret);
+        const subscription = buildSubscriptionSummary(updatedRow);
+
+        return jsonResponse(
+          { success: true, authenticated: true, token, user, subscription },
+          200,
+          { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
+        );
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Verification failed.' }, 500);
+      }
+    }
+
+    // 4. Auth: Resend Verification Code
+    if (path === '/api/auth/resend-verification' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+        const { email } = await request.json();
+        if (!email) {
+          return jsonResponse({ error: 'Email is required.' }, 400);
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const userRow = await env.DB.prepare(
+          'SELECT id, email, email_verified FROM users WHERE email = ?'
+        ).bind(normalizedEmail).first();
+
+        if (!userRow) {
+          return jsonResponse({ error: 'No account found with that email.' }, 404);
+        }
+
+        if (userRow.email_verified) {
+          return jsonResponse({ success: true, message: 'Email is already verified.' });
+        }
+
+        const code = generateSixDigitCode();
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        await env.DB.prepare(
+          'UPDATE users SET verification_code = ?, verification_expires_at = ? WHERE id = ?'
+        ).bind(code, expiresAt, userRow.id).run();
+
+        ctx.waitUntil(sendVerificationEmail(env, userRow.email, code));
+        return jsonResponse({ success: true, message: 'A new 6-digit verification code has been sent.' });
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Failed to resend code.' }, 500);
+      }
+    }
+
+    // 5. Auth: Verify Current Session
     if ((path === '/api/auth/verify' || path === '/api/auth/me' || path === '/api/auth/session') && request.method === 'GET') {
-      const user = await getAuthenticatedUser(request);
+      const user = await getAuthenticatedUser(request, env);
       if (!user) {
         return jsonResponse({ authenticated: false, user: null }, 401);
       }
       return jsonResponse({ authenticated: true, user });
     }
 
-    // 4. Auth: Logout
+    // 6. Auth: Logout
     if (path === '/api/auth/logout' && request.method === 'POST') {
       return jsonResponse(
         { success: true, authenticated: false },
@@ -193,10 +388,112 @@ export default {
       );
     }
 
-    // 5. API: Connected Social Accounts
+    // 7. Account & Subscription Status
+    if (path === '/api/account/status' && request.method === 'GET') {
+      try {
+        await ensureTables(env.DB);
+        const sessionUser = await getAuthenticatedUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse({ authenticated: false, user: null }, 401);
+        }
+
+        const row = await env.DB.prepare(
+          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr, trial_ends_at, current_period_end
+           FROM users WHERE id = ?`
+        ).bind(sessionUser.id).first();
+
+        if (!row) {
+          return jsonResponse({ error: 'User not found.' }, 404);
+        }
+
+        return jsonResponse({
+          authenticated: true,
+          user: {
+            id: row.id,
+            email: row.email,
+            name: row.name,
+            email_verified: Boolean(row.email_verified),
+          },
+          subscription: buildSubscriptionSummary(row),
+        });
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // 8. Subscription: Start 7-Day Free Trial
+    if (path === '/api/subscription/start-trial' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+        const sessionUser = await getAuthenticatedUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse({ error: 'Authentication required.' }, 401);
+        }
+
+        const row = await env.DB.prepare(
+          'SELECT id, trial_ends_at, subscription_status FROM users WHERE id = ?'
+        ).bind(sessionUser.id).first();
+
+        if (row?.trial_ends_at) {
+          return jsonResponse({ error: 'Free trial has already been used for this account.' }, 400);
+        }
+
+        const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString();
+        await env.DB.prepare(
+          `UPDATE users SET subscription_status = 'trialing', trial_ends_at = ?, plan_price_npr = ? WHERE id = ?`
+        ).bind(trialEndsAt, PLAN_PRICE_NPR, sessionUser.id).run();
+
+        return jsonResponse({ success: true, trial_ends_at: trialEndsAt });
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // 9. Subscription: Activate NPR 300/Month Plan
+    if (path === '/api/subscription/activate' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+        const sessionUser = await getAuthenticatedUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse({ error: 'Authentication required.' }, 401);
+        }
+
+        const { payment_method, payment_reference } = await request.json();
+        if (!payment_reference || !String(payment_reference).trim()) {
+          return jsonResponse({ error: 'Transaction reference ID is required.' }, 400);
+        }
+
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        await env.DB.prepare(
+          `UPDATE users
+           SET subscription_status = 'active',
+               plan_price_npr = ?,
+               current_period_end = ?,
+               payment_method = ?,
+               payment_reference = ?
+           WHERE id = ?`
+        ).bind(
+          PLAN_PRICE_NPR,
+          periodEnd,
+          payment_method || 'manual',
+          String(payment_reference).trim(),
+          sessionUser.id
+        ).run();
+
+        return jsonResponse({
+          success: true,
+          plan_price_npr: PLAN_PRICE_NPR,
+          current_period_end: periodEnd,
+        });
+      } catch (err) {
+        return jsonResponse({ error: err.message }, 500);
+      }
+    }
+
+    // 10. API: Connected Social Accounts
     if (path === '/api/accounts' && request.method === 'GET') {
       try {
-        await ensureTablesAndDevUser(env.DB);
+        await ensureTables(env.DB);
         const { results } = await env.DB.prepare(
           'SELECT platform, account_name, account_id, connected_at FROM accounts'
         ).all();
@@ -206,13 +503,13 @@ export default {
       }
     }
 
-    // 6. API: Posts Management (src/posts.js)
+    // 11. API: Posts Management (src/posts.js)
     if (path === '/api/posts' || path.startsWith('/api/posts/')) {
       const postsRes = await handlePosts(request, env, url);
       if (postsRes) return postsRes;
     }
 
-    // 7. API: Workers AI Generation (Images / Text)
+    // 12. API: Workers AI Generation (Images / Text)
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
         const { prompt, type } = await request.json();
@@ -239,7 +536,7 @@ export default {
       }
     }
 
-    // 8. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
+    // 13. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
     if (path === '/api/auth/youtube' && request.method === 'GET') {
       if (!env.YOUTUBE_CLIENT_ID) {
         return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
@@ -284,7 +581,7 @@ export default {
       return Response.redirect(authUrl.toString(), 302);
     }
 
-    // 9. API: OAuth Callback Handler
+    // 14. API: OAuth Callback Handler
     if (path === '/api/auth/callback') {
       const code = url.searchParams.get('code');
       const state = url.searchParams.get('state');
@@ -297,7 +594,7 @@ export default {
       const redirectUri = `${url.origin}/api/auth/callback`;
 
       try {
-        await ensureTablesAndDevUser(env.DB);
+        await ensureTables(env.DB);
 
         if (state === 'youtube' && code) {
           const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -402,16 +699,18 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 10. Always return JSON 404 for unknown /api/* routes
+    // 15. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
-    // 11. Static Assets & Clean Routes
+    // 16. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
-        '/privacypolicy': '/privacypolicy.html',
+        '/account': '/account.html',
+        '/policy': '/policy.html',
+        '/privacypolicy': '/policy.html',
         '/terms': '/terms.html',
       };
       const targetPath = cleanRoutes[path] || path;
@@ -430,7 +729,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       try {
-        await ensureTablesAndDevUser(env.DB);
+        await ensureTables(env.DB);
         const nowIso = new Date().toISOString();
         const { results } = await env.DB.prepare(
           "SELECT id, scheduled_date FROM posts WHERE status = 'queue'"
