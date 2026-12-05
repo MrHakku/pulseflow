@@ -147,7 +147,7 @@ async function getSubscriptionForSession(request, env) {
 async function sendVerificationEmail(env, toEmail, code) {
   if (!env.RESEND_API_KEY) {
     console.log(`[PulseFlow Verification] RESEND_API_KEY missing | Email: ${toEmail} | Code: ${code}`);
-    return { sent: false, error: 'missing-api-key' };
+    return { sent: false, error: 'RESEND_API_KEY is not set in Cloudflare secrets' };
   }
 
   const fromAddr = env.VERIFICATION_FROM_EMAIL || 'PulseFlow <noreply@sangitshrestha.com.np>';
@@ -180,7 +180,7 @@ async function sendVerificationEmail(env, toEmail, code) {
     if (!res.ok) {
       const errText = await res.text();
       console.error(`[PulseFlow Resend Error] HTTP ${res.status}: ${errText}`);
-      return { sent: false, status: res.status, error: errText };
+      return { sent: false, status: res.status, error: `HTTP ${res.status}: ${errText}` };
     }
 
     const data = await res.json().catch(() => ({}));
@@ -470,6 +470,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const skipVerification = String(env.SKIP_EMAIL_VERIFICATION || '').toLowerCase() === 'true';
 
     // 1. Auth: Register
     if ((path === '/api/auth/register' || path === '/api/register') && request.method === 'POST') {
@@ -498,13 +499,49 @@ export default {
         const displayName = (name && name.trim()) || normalizedEmail.split('@')[0];
         const code = generateSixDigitCode();
         const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        const initialVerified = skipVerification ? 1 : 0;
+        const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
         await env.DB.prepare(
           `INSERT INTO users (
             id, email, password_hash, name, email_verified,
-            verification_code, verification_expires_at, subscription_status, plan_price_npr
-          ) VALUES (?, ?, ?, ?, 0, ?, ?, 'trialing', ?)`
-        ).bind(id, normalizedEmail, passwordHash, displayName, code, expiresAt, PLAN_PRICE_NPR).run();
+            verification_code, verification_expires_at, subscription_status, plan_price_npr, trial_ends_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'trialing', ?, ?)`
+        ).bind(
+          id,
+          normalizedEmail,
+          passwordHash,
+          displayName,
+          initialVerified,
+          skipVerification ? null : code,
+          skipVerification ? null : expiresAt,
+          PLAN_PRICE_NPR,
+          trialEndsAt
+        ).run();
+
+        if (skipVerification) {
+          const secret = getSigningSecret(env);
+          const user = { id, email: normalizedEmail, name: displayName };
+          const token = await createSessionToken(user, secret);
+          const subscription = buildSubscriptionSummary({
+            subscription_status: 'trialing',
+            plan_price_npr: PLAN_PRICE_NPR,
+            trial_ends_at: trialEndsAt,
+          });
+          return jsonResponse(
+            {
+              success: true,
+              authenticated: true,
+              requiresVerification: false,
+              token,
+              user,
+              subscription,
+              message: 'Account created and activated.',
+            },
+            201,
+            { 'Set-Cookie': `pf_session=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800` }
+          );
+        }
 
         const emailResult = await sendVerificationEmail(env, normalizedEmail, code);
 
@@ -513,10 +550,11 @@ export default {
             success: true,
             requiresVerification: true,
             emailSent: emailResult.sent,
+            resendError: emailResult.sent ? null : emailResult.error,
             email: normalizedEmail,
             message: emailResult.sent
               ? 'Account created. Check your email for the 6-digit verification code.'
-              : 'Account created, but email delivery failed. Check Resend API key or sender domain configuration.',
+              : `Account created, but email delivery failed (${emailResult.error || 'Resend error'}).`,
           },
           201
         );
@@ -525,7 +563,7 @@ export default {
       }
     }
 
-    // 2. Auth: Sign In (requires verified email)
+    // 2. Auth: Sign In (requires verified email unless SKIP_EMAIL_VERIFICATION is true)
     if ((path === '/api/auth/login' || path === '/api/login') && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -548,7 +586,7 @@ export default {
           return jsonResponse({ error: 'Invalid email or password.' }, 401);
         }
 
-        if (!userRow.email_verified) {
+        if (!userRow.email_verified && !skipVerification) {
           const code = generateSixDigitCode();
           const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
           await env.DB.prepare(
@@ -562,10 +600,11 @@ export default {
               success: false,
               requiresVerification: true,
               emailSent: emailResult.sent,
+              resendError: emailResult.sent ? null : emailResult.error,
               email: userRow.email,
               error: emailResult.sent
                 ? 'Please verify your email address before signing in. A 6-digit code has been sent.'
-                : 'Email verification required, but sending the verification email failed. Check Resend settings.',
+                : `Email verification required, but sending the verification email failed (${emailResult.error || 'Check Resend settings'}).`,
             },
             403
           );
@@ -672,6 +711,7 @@ export default {
           return jsonResponse(
             {
               error: `Failed to send verification email (${emailResult.error || 'Resend error'}). Check RESEND_API_KEY and sender domain.`,
+              resendError: emailResult.error,
             },
             502
           );
