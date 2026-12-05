@@ -84,7 +84,10 @@
 
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-white">Scheduled Queue</h2>
+        <div>
+          <h2 class="text-lg font-bold text-white">Scheduled Queue</h2>
+          <p class="text-xs text-slate-400">Reschedule any queued post's date and time or remove it from the queue.</p>
+        </div>
         <button id="refresh-posts-btn" type="button" class="text-xs text-indigo-400 hover:underline">Refresh</button>
       </div>
       <div id="posts-list" class="divide-y divide-slate-800 text-sm">
@@ -110,6 +113,7 @@
     let scheduleMode = 'single';
     let cardCounter = 0;
     let connectedAccounts = [];
+    let scheduledPostsCache = [];
 
     function authHeaders() {
       const token = localStorage.getItem('pf_token');
@@ -198,6 +202,18 @@
       return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}T${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}`;
     }
 
+    function normalizeDateTimeInputValue(rawVal) {
+      if (!rawVal) return toLocalInputValue(new Date(Date.now() + 60 * 60 * 1000));
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(rawVal)) {
+        return rawVal;
+      }
+      const parsed = new Date(rawVal);
+      if (!Number.isNaN(parsed.getTime())) {
+        return toLocalInputValue(parsed);
+      }
+      return String(rawVal);
+    }
+
     function formatDisplayDateTime(dateObj) {
       return dateObj.toLocaleString(undefined, {
         month: 'short',
@@ -206,6 +222,14 @@
         hour: 'numeric',
         minute: '2-digit',
       });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function setupCalendarPopup(card) {
@@ -235,7 +259,7 @@
           return;
         }
         const d = new Date(dateInput.value);
-        displayInput.value = Number.isNaN(d.getTime()) ? '' : formatDisplayDateTime(d);
+        displayInput.value = Number.isNaN(d.getTime()) ? dateInput.value : formatDisplayDateTime(d);
       }
 
       function syncFromInput() {
@@ -528,9 +552,9 @@
           wrap.className = 'flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-lg p-2';
           if (f.type.startsWith('image/')) {
             wrap.innerHTML = `
-              <img src="${url}" alt="${f.name}" class="h-20 w-20 object-cover rounded-md shrink-0 border border-slate-700" />
+              <img src="${url}" alt="${escapeHtml(f.name)}" class="h-20 w-20 object-cover rounded-md shrink-0 border border-slate-700" />
               <div class="text-xs space-y-1">
-                <p class="font-semibold text-slate-200">${f.name}</p>
+                <p class="font-semibold text-slate-200">${escapeHtml(f.name)}</p>
                 <p class="text-slate-400">${Math.round(f.size / 1024)} KB • Image</p>
               </div>
             `;
@@ -538,12 +562,12 @@
             wrap.innerHTML = `
               <video src="${url}" controls class="h-20 w-28 object-cover rounded-md shrink-0 border border-slate-700"></video>
               <div class="text-xs space-y-1">
-                <p class="font-semibold text-slate-200">${f.name}</p>
+                <p class="font-semibold text-slate-200">${escapeHtml(f.name)}</p>
                 <p class="text-slate-400">${Math.round(f.size / 1024)} KB • Video</p>
               </div>
             `;
           } else {
-            wrap.innerHTML = `<p class="text-xs text-slate-300">${f.name} (${Math.round(f.size / 1024)} KB)</p>`;
+            wrap.innerHTML = `<p class="text-xs text-slate-300">${escapeHtml(f.name)} (${Math.round(f.size / 1024)} KB)</p>`;
           }
           mediaPreviewBox.appendChild(wrap);
         }
@@ -826,9 +850,69 @@
       }
       list.innerHTML = connectedAccounts
         .map((r) => `<li class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
-          <span class="font-semibold uppercase text-indigo-300">${r.platform}</span>
-          <span>${r.account_name}</span>
+          <span class="font-semibold uppercase text-indigo-300">${escapeHtml(r.platform)}</span>
+          <span>${escapeHtml(r.account_name)}</span>
         </li>`)
+        .join('');
+    }
+
+    function renderScheduledPosts() {
+      const list = document.getElementById('posts-list');
+      const posts = scheduledPostsCache;
+
+      if (!posts.length) {
+        list.innerHTML = '<p class="py-4 text-slate-500">No scheduled posts yet.</p>';
+        return;
+      }
+
+      list.innerHTML = posts
+        .map((p) => {
+          const inputVal = normalizeDateTimeInputValue(p.scheduled_date);
+          const parsedDate = p.scheduled_date ? new Date(p.scheduled_date) : null;
+          const formattedDate =
+            parsedDate && !Number.isNaN(parsedDate.getTime())
+              ? formatDisplayDateTime(parsedDate)
+              : p.scheduled_date || 'Not set';
+
+          return `
+            <div class="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4" data-post-id="${escapeHtml(p.id)}">
+              <div class="space-y-1 min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-slate-800 text-indigo-300">${escapeHtml(p.platform || 'meta')}</span>
+                  <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">${escapeHtml(p.status || 'queue')}</span>
+                  <span class="font-semibold text-white">${escapeHtml(p.title || 'Untitled')}</span>
+                </div>
+                <p class="text-xs text-slate-400 break-words">${escapeHtml(p.content || '')}</p>
+                <p class="text-[11px] text-slate-500">Current schedule: <span class="text-slate-300">${escapeHtml(formattedDate)}</span></p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  type="datetime-local"
+                  value="${escapeHtml(inputVal)}"
+                  aria-label="New date and time"
+                  class="queue-date-input rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 px-3 py-1.5 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  data-action="reschedule"
+                  data-id="${escapeHtml(p.id)}"
+                  class="queue-action-btn px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+                >
+                  Save Time
+                </button>
+                <button
+                  type="button"
+                  data-action="delete"
+                  data-id="${escapeHtml(p.id)}"
+                  class="queue-action-btn px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-xs font-semibold text-rose-300 transition"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          `;
+        })
         .join('');
     }
 
@@ -836,22 +920,75 @@
       const list = document.getElementById('posts-list');
       const res = await fetch('/api/posts', { headers: authHeaders(), credentials: 'include' });
       const data = await res.json().catch(() => []);
-      const posts = Array.isArray(data) ? data : (data.posts || []);
-      if (posts.length === 0) {
-        list.innerHTML = '<p class="py-4 text-slate-500">No scheduled posts yet.</p>';
-        return;
-      }
-      list.innerHTML = posts
-        .map((p) => `<div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-slate-800 text-indigo-300 mr-2">${p.platform || 'meta'}</span>
-            <span class="font-semibold text-white">${p.title || 'Untitled'}</span>
-            <p class="text-xs text-slate-400 mt-1">${p.content || ''}</p>
-          </div>
-          <div class="text-xs text-slate-400 shrink-0">${p.status || 'queue'} • ${p.scheduled_date || ''}</div>
-        </div>`)
-        .join('');
+      scheduledPostsCache = Array.isArray(data) ? data : (data.posts || []);
+      renderScheduledPosts();
     }
+
+    document.getElementById('posts-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.queue-action-btn');
+      if (!btn) return;
+
+      const postId = btn.dataset.id;
+      const action = btn.dataset.action;
+      const row = btn.closest('[data-post-id]');
+      if (!postId || !row) return;
+
+      if (action === 'reschedule') {
+        const dateInput = row.querySelector('.queue-date-input');
+        const nextDate = dateInput?.value;
+        if (!nextDate) {
+          showFeedback('Please choose a valid date and time before saving.', true);
+          return;
+        }
+
+        btn.disabled = true;
+        const originalText = btn.textContent;
+        btn.textContent = 'Saving...';
+
+        try {
+          const res = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', ...authHeaders() },
+            credentials: 'include',
+            body: JSON.stringify({ scheduled_date: nextDate, status: 'queue' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showFeedback(data.error || 'Failed to update schedule time.', true);
+            return;
+          }
+          showFeedback('Schedule date and time updated.');
+          await loadPosts();
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      }
+
+      if (action === 'delete') {
+        btn.disabled = true;
+        const originalText = btn.textContent;
+        btn.textContent = 'Removing...';
+
+        try {
+          const res = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+            method: 'DELETE',
+            headers: authHeaders(),
+            credentials: 'include',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showFeedback(data.error || 'Failed to remove scheduled post.', true);
+            return;
+          }
+          showFeedback('Scheduled post removed from queue.');
+          await loadPosts();
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      }
+    });
 
     document.getElementById('refresh-posts-btn').addEventListener('click', loadPosts);
 
