@@ -39,7 +39,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-bold text-white">Post Scheduler</h1>
-            <p class="text-xs text-slate-400">Select linked accounts, attach or generate media, write captions, and schedule posts.</p>
+            <p class="text-xs text-slate-400">Select linked accounts, attach or generate media, write titles &amp; captions, and schedule posts.</p>
           </div>
 
           <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs font-semibold">
@@ -272,6 +272,151 @@
       return await donePromise;
     }
 
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function toLocalInputValue(dateObj) {
+      return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}T${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}`;
+    }
+
+    function setupCalendarPopup(card) {
+      const dateInput = card.querySelector('.post-date');
+      const openCalBtn = card.querySelector('.open-calendar-btn');
+      const popup = card.querySelector('.calendar-popup');
+      const monthLabel = card.querySelector('.cal-month-label');
+      const gridEl = card.querySelector('.cal-days-grid');
+      const timeInput = card.querySelector('.cal-time-input');
+      const prevBtn = card.querySelector('.cal-prev-btn');
+      const nextBtn = card.querySelector('.cal-next-btn');
+      const applyBtn = card.querySelector('.cal-apply-btn');
+      const closeBtn = card.querySelector('.cal-close-btn');
+
+      let baseDate = dateInput.value ? new Date(dateInput.value) : new Date(Date.now() + 60 * 60 * 1000);
+      if (Number.isNaN(baseDate.getTime())) baseDate = new Date(Date.now() + 60 * 60 * 1000);
+
+      let viewYear = baseDate.getFullYear();
+      let viewMonth = baseDate.getMonth();
+      let selectedDay = baseDate.getDate();
+      timeInput.value = `${pad2(baseDate.getHours())}:${pad2(baseDate.getMinutes())}`;
+
+      function syncFromInput() {
+        if (!dateInput.value) return;
+        const d = new Date(dateInput.value);
+        if (!Number.isNaN(d.getTime())) {
+          viewYear = d.getFullYear();
+          viewMonth = d.getMonth();
+          selectedDay = d.getDate();
+          timeInput.value = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        }
+      }
+
+      function renderCalendar() {
+        const firstDay = new Date(viewYear, viewMonth, 1);
+        const lastDay = new Date(viewYear, viewMonth + 1, 0);
+        const startWeekday = firstDay.getDay();
+        const totalDays = lastDay.getDate();
+
+        monthLabel.textContent = firstDay.toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        });
+
+        let html = '';
+        for (let i = 0; i < startWeekday; i += 1) {
+          html += `<span></span>`;
+        }
+        for (let day = 1; day <= totalDays; day += 1) {
+          const isSelected = day === selectedDay;
+          html += `
+            <button type="button" data-day="${day}" class="cal-day-btn h-7 w-7 rounded-lg text-xs font-medium flex items-center justify-center transition ${
+              isSelected
+                ? 'bg-indigo-600 text-white font-bold'
+                : 'text-slate-300 hover:bg-slate-800'
+            }">${day}</button>
+          `;
+        }
+        gridEl.innerHTML = html;
+
+        gridEl.querySelectorAll('.cal-day-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedDay = Number(btn.dataset.day);
+            renderCalendar();
+          });
+        });
+      }
+
+      function applySelection() {
+        const [hh = '09', mm = '00'] = (timeInput.value || '09:00').split(':');
+        const chosen = new Date(viewYear, viewMonth, selectedDay, Number(hh), Number(mm), 0, 0);
+        dateInput.value = toLocalInputValue(chosen);
+        popup.classList.add('hidden');
+      }
+
+      openCalBtn.addEventListener('click', () => {
+        syncFromInput();
+        renderCalendar();
+        popup.classList.toggle('hidden');
+      });
+
+      dateInput.addEventListener('click', () => {
+        if (typeof dateInput.showPicker === 'function') {
+          try {
+            dateInput.showPicker();
+          } catch (_) {
+            syncFromInput();
+            renderCalendar();
+            popup.classList.remove('hidden');
+          }
+        }
+      });
+
+      prevBtn.addEventListener('click', () => {
+        viewMonth -= 1;
+        if (viewMonth < 0) {
+          viewMonth = 11;
+          viewYear -= 1;
+        }
+        renderCalendar();
+      });
+
+      nextBtn.addEventListener('click', () => {
+        viewMonth += 1;
+        if (viewMonth > 11) {
+          viewMonth = 0;
+          viewYear += 1;
+        }
+        renderCalendar();
+      });
+
+      card.querySelectorAll('.cal-preset-btn').forEach((presetBtn) => {
+        presetBtn.addEventListener('click', () => {
+          const mode = presetBtn.dataset.preset;
+          let target = new Date();
+          if (mode === '+1h') {
+            target = new Date(Date.now() + 60 * 60 * 1000);
+          } else if (mode === 'tomorrow-9') {
+            target = new Date();
+            target.setDate(target.getDate() + 1);
+            target.setHours(9, 0, 0, 0);
+          } else if (mode === 'evening-6') {
+            target = new Date();
+            target.setHours(18, 0, 0, 0);
+            if (target.getTime() <= Date.now()) {
+              target.setDate(target.getDate() + 1);
+            }
+          }
+          dateInput.value = toLocalInputValue(target);
+          syncFromInput();
+          renderCalendar();
+          popup.classList.add('hidden');
+        });
+      });
+
+      applyBtn.addEventListener('click', applySelection);
+      closeBtn.addEventListener('click', () => popup.classList.add('hidden'));
+    }
+
     function renderLinkedAccountSelectors(card) {
       const box = card.querySelector('.linked-accounts-box');
       if (!box) return;
@@ -304,7 +449,7 @@
       cardCounter += 1;
       const id = cardCounter;
       const div = document.createElement('div');
-      div.className = 'post-card bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3';
+      div.className = 'post-card bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 relative';
       div.dataset.cardId = id;
       div.dataset.aiImageUrl = '';
       div.dataset.aiImageName = '';
@@ -334,14 +479,50 @@
               <option value="linkedin">LinkedIn</option>
             </select>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Schedule Time</label>
+
+          <div class="relative">
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-slate-300">Schedule Time</label>
+              <button type="button" class="open-calendar-btn text-xs font-semibold text-indigo-400 hover:underline">Calendar</button>
+            </div>
             <input type="datetime-local" required class="post-date w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white" />
+
+            <div class="calendar-popup hidden absolute right-0 mt-2 w-72 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-3.5 z-30 space-y-3">
+              <div class="flex items-center justify-between">
+                <button type="button" class="cal-prev-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">&larr;</button>
+                <span class="cal-month-label text-xs font-bold text-white"></span>
+                <button type="button" class="cal-next-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">&rarr;</button>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div class="cal-days-grid grid grid-cols-7 gap-1 justify-items-center"></div>
+
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <label class="text-xs text-slate-400">Time</label>
+                <input type="time" class="cal-time-input rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1 text-xs text-white" />
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-preset="+1h" class="cal-preset-btn px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">+1 Hour</button>
+                <button type="button" data-preset="evening-6" class="cal-preset-btn px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">6:00 PM</button>
+                <button type="button" data-preset="tomorrow-9" class="cal-preset-btn px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">Tomorrow 9 AM</button>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" class="cal-close-btn px-2.5 py-1 rounded-lg text-xs text-slate-400 hover:text-white">Cancel</button>
+                <button type="button" class="cal-apply-btn px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Apply</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Title</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-medium text-slate-300">Title</label>
+            <button type="button" class="ai-title-btn text-xs font-semibold text-indigo-400 hover:underline">Generate with AI</button>
+          </div>
           <input type="text" required placeholder="Post title" class="post-title w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white" />
         </div>
 
@@ -384,6 +565,7 @@
       `;
 
       renderLinkedAccountSelectors(div);
+      setupCalendarPopup(div);
 
       div.querySelector('.select-all-accounts-btn').addEventListener('click', () => {
         const boxes = [...div.querySelectorAll('.linked-acc-checkbox')];
@@ -550,6 +732,72 @@
         } finally {
           runMediaAiBtn.disabled = false;
           runMediaAiBtn.textContent = 'Create Media';
+        }
+      });
+
+      div.querySelector('.ai-title-btn').addEventListener('click', async () => {
+        const titleBtn = div.querySelector('.ai-title-btn');
+        const currentTitle = div.querySelector('.post-title').value.trim();
+        const captionText = div.querySelector('.post-content').value.trim();
+        const platform = div.querySelector('.post-platform').value;
+        const mediaPrompt = div.querySelector('.media-ai-prompt').value.trim();
+        const files = [...fileInput.files];
+
+        let imageDataUrl = div.dataset.aiImageUrl || '';
+        let videoMeta = null;
+
+        const uploadedImage = files.find((f) => f.type.startsWith('image/'));
+        const uploadedVideo = files.find((f) => f.type.startsWith('video/'));
+
+        if (uploadedImage) {
+          imageDataUrl = await fileToDataUrl(uploadedImage);
+        } else if (uploadedVideo) {
+          videoMeta = { name: uploadedVideo.name, type: uploadedVideo.type, size: uploadedVideo.size };
+          const frame = await captureVideoFrameDataUrl(uploadedVideo);
+          if (frame) imageDataUrl = frame;
+        } else if (div.dataset.aiVideoUrl) {
+          videoMeta = { name: div.dataset.aiVideoName || 'video-clip.webm', type: 'video/webm' };
+        }
+
+        const promptText =
+          `Write a short, catchy ${platform} post title (max 8 words, no quotes or hashtags) based on:\n` +
+          `${currentTitle ? `Draft Title: ${currentTitle}\n` : ''}` +
+          `${mediaPrompt ? `Media Prompt: ${mediaPrompt}\n` : ''}` +
+          `${captionText ? `Caption: ${captionText}` : ''}`;
+
+        titleBtn.disabled = true;
+        titleBtn.textContent = 'Generating...';
+
+        try {
+          const res = await fetch('/api/ai/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders() },
+            credentials: 'include',
+            body: JSON.stringify({
+              type: 'caption',
+              mode: 'title',
+              prompt: promptText,
+              platform,
+              title: currentTitle,
+              imageDataUrl,
+              videoMeta,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showFeedback(data.error || 'AI title generation failed.', true);
+            return;
+          }
+          const generatedTitle = (data.response || data.result?.response || '')
+            .replace(/^["']|["']$/g, '')
+            .trim();
+          if (generatedTitle) {
+            div.querySelector('.post-title').value = generatedTitle;
+            showFeedback('Title generated with AI.');
+          }
+        } finally {
+          titleBtn.disabled = false;
+          titleBtn.textContent = 'Generate with AI';
         }
       });
 
