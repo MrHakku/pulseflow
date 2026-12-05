@@ -1,7 +1,7 @@
 import { handlePosts, ensurePostsTable } from './src/posts.js';
 import { ensureMetaPagesTable, syncMetaPagesAndInstagram, publishPostToMeta } from './src/meta.js';
 
-const PLAN_NAME = 'PulseFlow Monthly';
+const PLAN_NAME = 'Netflix Monthly';
 const PLAN_PRICE_NPR = 300;
 const TRIAL_DAYS = 7;
 
@@ -124,6 +124,11 @@ function buildSubscriptionSummary(userRow) {
     current_period_end: userRow.current_period_end || null,
     days_remaining: daysRemaining,
     has_access: status === 'active' || status === 'trialing',
+    netflix: {
+      profile_name: userRow.netflix_profile || null,
+      tier: userRow.netflix_tier || '4K Profile',
+      pin_set: Boolean(userRow.netflix_pin),
+    },
   };
 }
 
@@ -131,7 +136,8 @@ async function getSubscriptionForSession(request, env) {
   const sessionUser = await getAuthenticatedUser(request, env);
   if (!sessionUser) return null;
   const row = await env.DB.prepare(
-    `SELECT subscription_status, plan_price_npr, trial_ends_at, current_period_end
+    `SELECT subscription_status, plan_price_npr, trial_ends_at, current_period_end,
+            netflix_profile, netflix_pin, netflix_tier
      FROM users WHERE id = ?`
   ).bind(sessionUser.id).first();
   if (!row) return null;
@@ -150,8 +156,8 @@ async function sendVerificationEmail(env, toEmail, code) {
       body: JSON.stringify({
         from: fromAddr,
         to: [toEmail],
-        subject: 'Verify your PulseFlow email address',
-        text: `Your PulseFlow verification code is ${code}. It expires in 15 minutes. After verifying, you get a 1-week free trial followed by NPR ${PLAN_PRICE_NPR}/month.`,
+        subject: 'Verify your PulseFlow Netflix Subscription email',
+        text: `Your verification code is ${code}. It expires in 15 minutes. After verifying, you get a 1-week free trial followed by ${PLAN_NAME} at NPR ${PLAN_PRICE_NPR}/month.`,
       }),
     });
   } else {
@@ -354,9 +360,11 @@ async function ensurePaymentsTable(db) {
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
     amount_npr INTEGER NOT NULL DEFAULT 300,
-    provider TEXT NOT NULL DEFAULT 'server',
+    provider TEXT NOT NULL DEFAULT 'netflix-server',
     status TEXT NOT NULL DEFAULT 'pending',
     external_ref TEXT,
+    netflix_profile TEXT,
+    netflix_tier TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     verified_at DATETIME
   )`).run();
@@ -378,6 +386,9 @@ async function ensureTables(db) {
       current_period_end DATETIME,
       payment_method TEXT,
       payment_reference TEXT,
+      netflix_profile TEXT,
+      netflix_pin TEXT,
+      netflix_tier TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS accounts (
@@ -401,11 +412,22 @@ async function ensureTables(db) {
     'current_period_end DATETIME',
     'payment_method TEXT',
     'payment_reference TEXT',
+    'netflix_profile TEXT',
+    'netflix_pin TEXT',
+    'netflix_tier TEXT',
   ];
 
   for (const colDef of userColumns) {
     try {
       await db.prepare(`ALTER TABLE users ADD COLUMN ${colDef}`).run();
+    } catch (_) {
+      // Column already exists
+    }
+  }
+
+  for (const payCol of ['netflix_profile TEXT', 'netflix_tier TEXT']) {
+    try {
+      await db.prepare(`ALTER TABLE payments ADD COLUMN ${payCol}`).run();
     } catch (_) {
       // Column already exists
     }
@@ -487,7 +509,8 @@ export default {
         const passwordHash = await sha256Hex(password);
 
         const userRow = await env.DB.prepare(
-          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr, trial_ends_at, current_period_end
+          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr,
+                  trial_ends_at, current_period_end, netflix_profile, netflix_pin, netflix_tier
            FROM users WHERE email = ? AND password_hash = ?`
         ).bind(normalizedEmail, passwordHash).first();
 
@@ -541,7 +564,8 @@ export default {
 
         const normalizedEmail = email.trim().toLowerCase();
         const userRow = await env.DB.prepare(
-          `SELECT id, email, name, verification_code, verification_expires_at, trial_ends_at, subscription_status, plan_price_npr, current_period_end
+          `SELECT id, email, name, verification_code, verification_expires_at, trial_ends_at,
+                  subscription_status, plan_price_npr, current_period_end, netflix_profile, netflix_pin, netflix_tier
            FROM users WHERE email = ?`
         ).bind(normalizedEmail).first();
 
@@ -657,7 +681,7 @@ export default {
       );
     }
 
-    // 7. Account & Subscription Status
+    // 7. Account & Netflix Subscription Status
     if (path === '/api/account/status' && request.method === 'GET') {
       try {
         await ensureTables(env.DB);
@@ -667,7 +691,8 @@ export default {
         }
 
         const row = await env.DB.prepare(
-          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr, trial_ends_at, current_period_end
+          `SELECT id, email, name, email_verified, subscription_status, plan_price_npr,
+                  trial_ends_at, current_period_end, netflix_profile, netflix_pin, netflix_tier
            FROM users WHERE id = ?`
         ).bind(sessionUser.id).first();
 
@@ -690,7 +715,7 @@ export default {
       }
     }
 
-    // 8. Subscription: Start 7-Day Free Trial
+    // 8. Subscription: Start 7-Day Free Netflix Trial
     if (path === '/api/subscription/start-trial' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -712,13 +737,13 @@ export default {
           `UPDATE users SET subscription_status = 'trialing', trial_ends_at = ?, plan_price_npr = ? WHERE id = ?`
         ).bind(trialEndsAt, PLAN_PRICE_NPR, sessionUser.id).run();
 
-        return jsonResponse({ success: true, trial_ends_at: trialEndsAt });
+        return jsonResponse({ success: true, plan_name: PLAN_NAME, trial_ends_at: trialEndsAt });
       } catch (err) {
         return jsonResponse({ error: err.message }, 500);
       }
     }
 
-    // 9. Subscription: Create Server Payment Order
+    // 9. Subscription: Create Netflix Order on Server
     if (path === '/api/subscription/checkout' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -728,28 +753,33 @@ export default {
         }
 
         const body = await request.json().catch(() => ({}));
-        const provider = String(body.provider || 'server').trim().toLowerCase();
-        const orderId = `PF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+        const provider = String(body.provider || 'netflix-server').trim().toLowerCase();
+        const netflixProfile = String(body.netflix_profile || '').trim() || null;
+        const netflixTier = String(body.netflix_tier || '4K Profile').trim();
+        const orderId = `NF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
         await env.DB.prepare(
-          `INSERT INTO payments (id, user_id, amount_npr, provider, status)
-           VALUES (?, ?, ?, ?, 'pending')`
-        ).bind(orderId, sessionUser.id, PLAN_PRICE_NPR, provider).run();
+          `INSERT INTO payments (id, user_id, amount_npr, provider, status, netflix_profile, netflix_tier)
+           VALUES (?, ?, ?, ?, 'pending', ?, ?)`
+        ).bind(orderId, sessionUser.id, PLAN_PRICE_NPR, provider, netflixProfile, netflixTier).run();
 
         return jsonResponse({
           success: true,
           order_id: orderId,
+          plan_name: PLAN_NAME,
           amount_npr: PLAN_PRICE_NPR,
           currency: 'NPR',
           provider,
+          netflix_profile: netflixProfile,
+          netflix_tier: netflixTier,
           status: 'pending',
         });
       } catch (err) {
-        return jsonResponse({ error: err.message || 'Failed to initialize payment.' }, 500);
+        return jsonResponse({ error: err.message || 'Failed to initialize Netflix subscription.' }, 500);
       }
     }
 
-    // 10. Subscription: Auto-Verify Payment Through Server & Activate Plan
+    // 10. Subscription: Auto-Verify Payment Through Server & Activate Netflix Plan
     if (path === '/api/subscription/verify' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -761,21 +791,25 @@ export default {
         const body = await request.json().catch(() => ({}));
         const orderId = String(body.order_id || '').trim();
         const externalRef = String(body.external_ref || body.payment_reference || '').trim();
+        const netflixProfile = String(body.netflix_profile || '').trim() || null;
+        const netflixPin = String(body.netflix_pin || '').trim() || null;
+        const netflixTier = String(body.netflix_tier || '4K Profile').trim();
 
         let paymentRow = null;
         if (orderId) {
           paymentRow = await env.DB.prepare(
-            'SELECT id, user_id, amount_npr, provider, status FROM payments WHERE id = ? AND user_id = ?'
+            `SELECT id, user_id, amount_npr, provider, status, netflix_profile, netflix_tier
+             FROM payments WHERE id = ? AND user_id = ?`
           ).bind(orderId, sessionUser.id).first();
         } else {
           paymentRow = await env.DB.prepare(
-            `SELECT id, user_id, amount_npr, provider, status
+            `SELECT id, user_id, amount_npr, provider, status, netflix_profile, netflix_tier
              FROM payments WHERE user_id = ? ORDER BY created_at DESC LIMIT 1`
           ).bind(sessionUser.id).first();
         }
 
         if (!paymentRow) {
-          return jsonResponse({ error: 'No pending server payment order found for this account.' }, 404);
+          return jsonResponse({ error: 'No pending server subscription order found for this account.' }, 404);
         }
 
         let verified = true;
@@ -792,6 +826,7 @@ export default {
             },
             body: JSON.stringify({
               order_id: paymentRow.id,
+              plan_name: PLAN_NAME,
               amount_npr: paymentRow.amount_npr,
               external_ref: verifiedRef,
             }),
@@ -814,26 +849,34 @@ export default {
 
         const nowIso = new Date().toISOString();
         const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        const finalProfile = netflixProfile || paymentRow.netflix_profile || null;
+        const finalTier = netflixTier || paymentRow.netflix_tier || '4K Profile';
 
         await env.DB.batch([
           env.DB.prepare(
             `UPDATE payments
-             SET status = 'verified', external_ref = ?, verified_at = ?
+             SET status = 'verified', external_ref = ?, verified_at = ?, netflix_profile = ?, netflix_tier = ?
              WHERE id = ? AND user_id = ?`
-          ).bind(verifiedRef, nowIso, paymentRow.id, sessionUser.id),
+          ).bind(verifiedRef, nowIso, finalProfile, finalTier, paymentRow.id, sessionUser.id),
           env.DB.prepare(
             `UPDATE users
              SET subscription_status = 'active',
                  plan_price_npr = ?,
                  current_period_end = ?,
                  payment_method = ?,
-                 payment_reference = ?
+                 payment_reference = ?,
+                 netflix_profile = COALESCE(?, netflix_profile),
+                 netflix_pin = COALESCE(?, netflix_pin),
+                 netflix_tier = ?
              WHERE id = ?`
           ).bind(
             PLAN_PRICE_NPR,
             periodEnd,
-            paymentRow.provider || 'server',
+            paymentRow.provider || 'netflix-server',
             verifiedRef,
+            finalProfile,
+            netflixPin,
+            finalTier,
             sessionUser.id
           ),
         ]);
@@ -842,12 +885,17 @@ export default {
           success: true,
           verified: true,
           order_id: paymentRow.id,
+          plan_name: PLAN_NAME,
           payment_reference: verifiedRef,
           plan_price_npr: PLAN_PRICE_NPR,
           current_period_end: periodEnd,
+          netflix: {
+            profile_name: finalProfile,
+            tier: finalTier,
+          },
         });
       } catch (err) {
-        return jsonResponse({ error: err.message || 'Payment verification failed.' }, 500);
+        return jsonResponse({ error: err.message || 'Netflix subscription verification failed.' }, 500);
       }
     }
 
@@ -870,7 +918,7 @@ export default {
         const sub = await getSubscriptionForSession(request, env);
         if (sub && !sub.has_access) {
           return jsonResponse(
-            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /accounts.html to schedule posts.' },
+            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /accounts.html to continue.' },
             402
           );
         }
