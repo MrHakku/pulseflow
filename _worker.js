@@ -116,8 +116,18 @@ function buildSubscriptionSummary(userRow) {
   };
 }
 
+async function getSubscriptionForSession(request, env) {
+  const sessionUser = await getAuthenticatedUser(request, env);
+  if (!sessionUser) return null;
+  const row = await env.DB.prepare(
+    `SELECT subscription_status, plan_price_npr, trial_ends_at, current_period_end
+     FROM users WHERE id = ?`
+  ).bind(sessionUser.id).first();
+  if (!row) return null;
+  return buildSubscriptionSummary(row);
+}
+
 async function sendVerificationEmail(env, toEmail, code) {
-  // Optional: wire Resend if RESEND_API_KEY is configured in Worker secrets
   if (env.RESEND_API_KEY) {
     const fromAddr = env.VERIFICATION_FROM_EMAIL || 'noreply@sangitshrestha.com.np';
     await fetch('https://api.resend.com/emails', {
@@ -175,7 +185,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // 1. Auth: Register (creates unverified account + sends 6-digit code)
+    // 1. Auth: Register
     if ((path === '/api/auth/register' || path === '/api/register') && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -226,7 +236,7 @@ export default {
       }
     }
 
-    // 2. Auth: Sign In (enforces email verification on login)
+    // 2. Auth: Sign In (requires verified email)
     if ((path === '/api/auth/login' || path === '/api/login') && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -282,7 +292,7 @@ export default {
       }
     }
 
-    // 3. Auth: Verify Email Code & Start 1-Week Free Trial
+    // 3. Auth: Verify Email Code & Start 7-Day Trial
     if (path === '/api/auth/verify-email' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -431,7 +441,7 @@ export default {
         }
 
         const row = await env.DB.prepare(
-          'SELECT id, trial_ends_at, subscription_status FROM users WHERE id = ?'
+          'SELECT id, trial_ends_at FROM users WHERE id = ?'
         ).bind(sessionUser.id).first();
 
         if (row?.trial_ends_at) {
@@ -505,6 +515,15 @@ export default {
 
     // 11. API: Posts Management (src/posts.js)
     if (path === '/api/posts' || path.startsWith('/api/posts/')) {
+      if (request.method === 'POST') {
+        const sub = await getSubscriptionForSession(request, env);
+        if (sub && !sub.has_access) {
+          return jsonResponse(
+            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to schedule posts.' },
+            402
+          );
+        }
+      }
       const postsRes = await handlePosts(request, env, url);
       if (postsRes) return postsRes;
     }
@@ -512,6 +531,14 @@ export default {
     // 12. API: Workers AI Generation (Images / Text)
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
+        const sub = await getSubscriptionForSession(request, env);
+        if (sub && !sub.has_access) {
+          return jsonResponse(
+            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to use AI generation.' },
+            402
+          );
+        }
+
         const { prompt, type } = await request.json();
         if (!prompt) {
           return jsonResponse({ error: 'Prompt is required.' }, 400);
