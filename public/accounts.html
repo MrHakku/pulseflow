@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Accounts &amp; Subscription — PulseFlow</title>
+  <title>Netflix Subscription — PulseFlow</title>
   <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
   <link rel="apple-touch-icon" href="/PulseFlowNP.png" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -20,7 +20,7 @@
 
       <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
         <a href="/dashboard.html" class="hover:text-white transition">Dashboard</a>
-        <a href="/accounts.html" id="header-user-btn" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">
+        <a href="/accounts.html" id="header-user-btn" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-rose-600 text-white font-semibold">
           <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
           <span id="header-user-label">User</span>
         </a>
@@ -32,7 +32,7 @@
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-        <h1 class="text-xl font-bold text-white">Profile &amp; Trial Status</h1>
+        <h1 class="text-xl font-bold text-white">Account &amp; Netflix Trial Status</h1>
         <div id="profile-details" class="text-sm text-slate-300 space-y-1.5">
           <p class="text-slate-400">Loading account...</p>
         </div>
@@ -45,16 +45,36 @@
 
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-white">Monthly Plan</h2>
-          <span class="px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-bold">NPR 300 / month</span>
+          <h2 class="text-xl font-bold text-white">Netflix Subscription Plan</h2>
+          <span class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 text-xs font-bold">NPR 300 / month</span>
         </div>
         <p class="text-xs text-slate-400">
-          Includes a 1-week free trial after email verification, then NPR 300/month processed and auto-verified directly through the server.
+          Includes a 1-week free trial after email verification, then NPR 300/month for Netflix access—created and auto-verified directly through the server.
         </p>
 
-        <form id="server-pay-form" class="space-y-3 pt-1">
-          <button id="server-pay-btn" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
-            Pay NPR 300 &amp; Auto-Verify via Server
+        <form id="netflix-pay-form" class="space-y-3 pt-1">
+          <div>
+            <label for="netflix-profile-name" class="block text-xs font-medium text-slate-300 mb-1">Profile Name</label>
+            <input id="netflix-profile-name" type="text" required placeholder="e.g. Sangit" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="netflix-pin" class="block text-xs font-medium text-slate-300 mb-1">4-Digit Profile PIN</label>
+              <input id="netflix-pin" type="text" maxlength="4" pattern="[0-9]{4}" required placeholder="1234" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500" />
+            </div>
+            <div>
+              <label for="netflix-tier" class="block text-xs font-medium text-slate-300 mb-1">Access Tier</label>
+              <select id="netflix-tier" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                <option value="4K Profile">4K Ultra HD Profile</option>
+                <option value="HD Profile">Full HD Profile</option>
+                <option value="Mobile Profile">Mobile Profile</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="netflix-pay-btn" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">
+            Subscribe Netflix (NPR 300) &amp; Auto-Verify
           </button>
         </form>
 
@@ -64,7 +84,7 @@
     </div>
 
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-      <h2 class="text-lg font-bold text-white">Connected Social Accounts</h2>
+      <h2 class="text-lg font-bold text-white">Connected Channels</h2>
       <div class="flex flex-wrap gap-3">
         <a href="/api/auth/meta" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">Connect Meta</a>
         <a href="/api/auth/youtube" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">Connect YouTube</a>
@@ -129,15 +149,22 @@
 
       if (data.user) {
         document.getElementById('header-user-label').textContent = data.user.name || 'User';
+        const profileInput = document.getElementById('netflix-profile-name');
+        if (profileInput && !profileInput.value) {
+          profileInput.value = data.user.name || '';
+        }
       }
 
       const sub = data.subscription || {};
+      const nf = sub.netflix || {};
       document.getElementById('profile-details').innerHTML = `
         <p><span class="text-slate-400">Name:</span> <strong>${data.user?.name || '-'}</strong></p>
         <p><span class="text-slate-400">Email:</span> <strong>${data.user?.email || '-'}</strong> (${data.user?.email_verified ? 'Verified' : 'Unverified'})</p>
-        <p><span class="text-slate-400">Plan Status:</span> <strong class="uppercase text-indigo-300">${sub.status || 'trialing'}</strong></p>
+        <p><span class="text-slate-400">Netflix Plan:</span> <strong class="text-rose-300">${sub.plan_name || 'Netflix Monthly'}</strong></p>
+        <p><span class="text-slate-400">Subscription Status:</span> <strong class="uppercase text-indigo-300">${sub.status || 'trialing'}</strong></p>
         <p><span class="text-slate-400">Trial Days Left:</span> <strong>${sub.days_remaining ?? 0}</strong></p>
-        <p><span class="text-slate-400">Current Period End:</span> <strong>${sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : 'N/A'}</strong></p>
+        <p><span class="text-slate-400">Netflix Profile:</span> <strong>${nf.profile_name || 'Not set'} (${nf.tier || '4K Profile'})</strong></p>
+        <p><span class="text-slate-400">Active Until:</span> <strong>${sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : 'N/A'}</strong></p>
       `;
 
       const accRes = await fetch('/api/accounts', { headers: authHeaders(), credentials: 'include' });
@@ -166,27 +193,41 @@
         showFeedback(data.error || 'Could not start trial.', true);
         return;
       }
-      showFeedback('7-day free trial started!');
+      showFeedback('7-day free Netflix trial started!');
       loadAccount();
     });
 
-    document.getElementById('server-pay-form').addEventListener('submit', async (e) => {
+    document.getElementById('netflix-pay-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const payBtn = document.getElementById('server-pay-btn');
+      const payBtn = document.getElementById('netflix-pay-btn');
+      const profileName = document.getElementById('netflix-profile-name').value.trim();
+      const pin = document.getElementById('netflix-pin').value.trim();
+      const tier = document.getElementById('netflix-tier').value;
+
+      if (!/^\d{4}$/.test(pin)) {
+        showFeedback('Please enter a valid 4-digit profile PIN.', true);
+        return;
+      }
+
       payBtn.disabled = true;
       payBtn.textContent = 'Processing & Verifying...';
 
       try {
-        setPayStatus('Step 1/2: Creating payment order on server...');
+        setPayStatus('Step 1/2: Creating Netflix subscription order on server...');
         const checkoutRes = await fetch('/api/subscription/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders() },
           credentials: 'include',
-          body: JSON.stringify({ provider: 'server' }),
+          body: JSON.stringify({
+            provider: 'netflix-server',
+            netflix_profile: profileName,
+            netflix_pin: pin,
+            netflix_tier: tier,
+          }),
         });
         const checkoutData = await checkoutRes.json().catch(() => ({}));
         if (!checkoutRes.ok) {
-          showFeedback(checkoutData.error || 'Failed to create payment order.', true);
+          showFeedback(checkoutData.error || 'Failed to create Netflix order.', true);
           return;
         }
 
@@ -195,7 +236,12 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders() },
           credentials: 'include',
-          body: JSON.stringify({ order_id: checkoutData.order_id }),
+          body: JSON.stringify({
+            order_id: checkoutData.order_id,
+            netflix_profile: profileName,
+            netflix_pin: pin,
+            netflix_tier: tier,
+          }),
         });
         const verifyData = await verifyRes.json().catch(() => ({}));
         if (!verifyRes.ok) {
@@ -203,12 +249,12 @@
           return;
         }
 
-        setPayStatus(`Verified (${verifyData.payment_reference}) — NPR 300/month active for 30 days.`);
-        showFeedback('Payment verified through server and NPR 300/month plan activated!');
+        setPayStatus(`Verified (${verifyData.payment_reference}) — Netflix Monthly (${tier}) active for 30 days.`);
+        showFeedback('Netflix subscription verified through server and activated for NPR 300/month!');
         loadAccount();
       } finally {
         payBtn.disabled = false;
-        payBtn.textContent = 'Pay NPR 300 & Auto-Verify via Server';
+        payBtn.textContent = 'Subscribe Netflix (NPR 300) & Auto-Verify';
       }
     });
 
