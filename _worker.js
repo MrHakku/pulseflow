@@ -302,7 +302,10 @@ export default {
         if (state === 'youtube' && code) {
           const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            return new Response(JSON.stringify(data), {
+  status: 200,
+  headers: { 'Content-Type': 'application/json' }
+});
             body: new URLSearchParams({
               code,
               client_id: env.YOUTUBE_CLIENT_ID,
