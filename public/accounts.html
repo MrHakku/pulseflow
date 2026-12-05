@@ -1,188 +1,232 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Account &amp; Billing — PulseFlow</title>
-    <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
-    <link rel="apple-touch-icon" href="/PulseFlowNP.png" />
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accounts &amp; Subscription — PulseFlow</title>
+  <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
+  <link rel="apple-touch-icon" href="/PulseFlowNP.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
-    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
-        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-            <a href="/index.html" class="flex items-center gap-3 shrink-0">
-                <span
-                    class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
-                    <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
-                </span>
-                <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
-            </a>
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <a href="/index.html" class="flex items-center gap-3 shrink-0">
+        <span class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
+          <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
+        </span>
+        <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
+      </a>
 
-            <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
-                <a href="/dashboard.html" class="hover:text-white transition">Dashboard</a>
-                <a href="/accounts.html" id="header-user-btn"
-                    class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">
-                    <span
-                        class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
-                    <span id="header-user-label">User</span>
-                </a>
-            </nav>
+      <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
+        <a href="/dashboard.html" class="hover:text-white transition">Dashboard</a>
+        <a href="/accounts.html" id="header-user-btn" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">
+          <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
+          <span id="header-user-label">User</span>
+        </a>
+        <button id="logout-btn" type="button" class="text-xs text-rose-400 hover:underline">Sign Out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <h1 class="text-xl font-bold text-white">Profile &amp; Trial Status</h1>
+        <div id="profile-details" class="text-sm text-slate-300 space-y-1.5">
+          <p class="text-slate-400">Loading account...</p>
         </div>
-    </header>
-
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-10 space-y-8">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <h1 class="text-2xl font-bold text-white">Account &amp; Subscription</h1>
-                <p class="text-sm text-slate-400">View your profile, trial status, and NPR 300/month plan.</p>
-            </div>
-            <button id="logout-btn" type="button"
-                class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-white transition">Sign
-                Out</button>
+        <div class="pt-2">
+          <button id="start-trial-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">
+            Start 7-Day Free Trial
+          </button>
         </div>
+      </section>
 
-        <div id="account-msg" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-                <h2 class="text-base font-bold text-white">Profile Details</h2>
-                <p class="text-sm text-slate-300">Name: <span id="profile-name"
-                        class="font-semibold text-white">—</span></p>
-                <p class="text-sm text-slate-300">Email: <span id="profile-email"
-                        class="font-semibold text-white">—</span></p>
-                <p class="text-sm text-slate-300">Email Verified: <span id="profile-verified"
-                        class="font-semibold text-emerald-400">—</span></p>
-            </section>
-
-            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-                <h2 class="text-base font-bold text-white">Subscription Status</h2>
-                <p class="text-sm text-slate-300">Plan: <span id="sub-plan" class="font-semibold text-white">PulseFlow
-                        Monthly</span></p>
-                <p class="text-sm text-slate-300">Status: <span id="sub-status"
-                        class="font-semibold text-indigo-300">—</span></p>
-                <p class="text-sm text-slate-300">Trial / Period End: <span id="sub-end"
-                        class="font-semibold text-white">—</span></p>
-                <button id="start-trial-btn" type="button"
-                    class="mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">Start
-                    7-Day Free Trial</button>
-            </section>
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-bold text-white">Monthly Plan</h2>
+          <span class="px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-bold">NPR 300 / month</span>
         </div>
+        <p class="text-xs text-slate-400">
+          Includes a 1-week free trial after email verification, then NPR 300/month processed and auto-verified directly through the server.
+        </p>
 
-        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-            <h2 class="text-base font-bold text-white">Activate PulseFlow Monthly (NPR 300 / Month)</h2>
-            <form id="activate-form" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <select id="payment-method"
-                    class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white">
-                    <option value="esewa">eSewa</option>
-                    <option value="khalti">Khalti</option>
-                    <option value="bank">Bank Transfer</option>
-                </select>
-                <input id="payment-ref" type="text" required placeholder="Payment / Transaction Reference ID"
-                    class="rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white" />
-                <button type="submit"
-                    class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white transition">Activate
-                    30 Days</button>
-            </form>
-        </section>
-    </main>
+        <form id="server-pay-form" class="space-y-3 pt-1">
+          <button id="server-pay-btn" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
+            Pay NPR 300 &amp; Auto-Verify via Server
+          </button>
+        </form>
 
-    <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
-        <div
-            class="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-            <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
-            <div class="flex flex-wrap items-center gap-5">
-                <a href="/accounts.html" class="hover:text-slate-200 transition">Accounts</a>
-                <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
-                <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
-            </div>
-        </div>
-    </footer>
+        <div id="pay-status-box" class="hidden text-xs rounded-xl px-3.5 py-2.5 border bg-slate-950 border-slate-800 text-slate-300"></div>
+        <div id="sub-feedback" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+      </section>
+    </div>
 
-    <script>
-        document.getElementById('footer-year').textContent = new Date().getFullYear();
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <h2 class="text-lg font-bold text-white">Connected Social Accounts</h2>
+      <div class="flex flex-wrap gap-3">
+        <a href="/api/auth/meta" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">Connect Meta</a>
+        <a href="/api/auth/youtube" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">Connect YouTube</a>
+        <a href="/api/auth/linkedin" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-xs font-semibold text-white transition">Connect LinkedIn</a>
+      </div>
+      <ul id="connected-accounts-list" class="space-y-2 text-xs text-slate-300 pt-2">
+        <li class="text-slate-500">Loading connected accounts...</li>
+      </ul>
+    </section>
+  </main>
 
-        function authHeaders() {
-            const token = localStorage.getItem('pf_token');
-            return token ? { Authorization: `Bearer ${token}` } : {};
+  <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
+    <div class="max-w-5xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
+      <div class="flex flex-wrap items-center gap-5">
+        <a href="/dashboard.html" class="hover:text-slate-200 transition">Dashboard</a>
+        <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
+        <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('footer-year').textContent = new Date().getFullYear();
+
+    function authHeaders() {
+      const token = localStorage.getItem('pf_token');
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    }
+
+    async function checkLoginStatus() {
+      const res = await fetch('/api/auth/verify', {
+        method: 'GET',
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) return { authenticated: false, user: null };
+      return await res.json();
+    }
+
+    function showFeedback(msg, isError = false) {
+      const el = document.getElementById('sub-feedback');
+      el.textContent = msg;
+      el.className = `text-sm rounded-xl px-4 py-3 border ${
+        isError
+          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+    }
+
+    function setPayStatus(msg) {
+      const box = document.getElementById('pay-status-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function loadAccount() {
+      const res = await fetch('/api/account/status', { headers: authHeaders(), credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+
+      if (data.user) {
+        document.getElementById('header-user-label').textContent = data.user.name || 'User';
+      }
+
+      const sub = data.subscription || {};
+      document.getElementById('profile-details').innerHTML = `
+        <p><span class="text-slate-400">Name:</span> <strong>${data.user?.name || '-'}</strong></p>
+        <p><span class="text-slate-400">Email:</span> <strong>${data.user?.email || '-'}</strong> (${data.user?.email_verified ? 'Verified' : 'Unverified'})</p>
+        <p><span class="text-slate-400">Plan Status:</span> <strong class="uppercase text-indigo-300">${sub.status || 'trialing'}</strong></p>
+        <p><span class="text-slate-400">Trial Days Left:</span> <strong>${sub.days_remaining ?? 0}</strong></p>
+        <p><span class="text-slate-400">Current Period End:</span> <strong>${sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : 'N/A'}</strong></p>
+      `;
+
+      const accRes = await fetch('/api/accounts', { headers: authHeaders(), credentials: 'include' });
+      const accs = await accRes.json().catch(() => []);
+      const list = document.getElementById('connected-accounts-list');
+      if (!Array.isArray(accs) || accs.length === 0) {
+        list.innerHTML = '<li class="text-slate-500">No social channels connected yet.</li>';
+      } else {
+        list.innerHTML = accs
+          .map((a) => `<li class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
+            <span class="font-semibold uppercase text-indigo-300">${a.platform}</span>
+            <span>${a.account_name}</span>
+          </li>`)
+          .join('');
+      }
+    }
+
+    document.getElementById('start-trial-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/subscription/start-trial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showFeedback(data.error || 'Could not start trial.', true);
+        return;
+      }
+      showFeedback('7-day free trial started!');
+      loadAccount();
+    });
+
+    document.getElementById('server-pay-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payBtn = document.getElementById('server-pay-btn');
+      payBtn.disabled = true;
+      payBtn.textContent = 'Processing & Verifying...';
+
+      try {
+        setPayStatus('Step 1/2: Creating payment order on server...');
+        const checkoutRes = await fetch('/api/subscription/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          credentials: 'include',
+          body: JSON.stringify({ provider: 'server' }),
+        });
+        const checkoutData = await checkoutRes.json().catch(() => ({}));
+        if (!checkoutRes.ok) {
+          showFeedback(checkoutData.error || 'Failed to create payment order.', true);
+          return;
         }
 
-        function showAccountMsg(msg, isError = false) {
-            const el = document.getElementById('account-msg');
-            el.textContent = msg;
-            el.className = `text-sm rounded-xl px-4 py-3 border ${isError
-                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                }`;
-            el.classList.remove('hidden');
+        setPayStatus(`Step 2/2: Auto-verifying order ${checkoutData.order_id} on server...`);
+        const verifyRes = await fetch('/api/subscription/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          credentials: 'include',
+          body: JSON.stringify({ order_id: checkoutData.order_id }),
+        });
+        const verifyData = await verifyRes.json().catch(() => ({}));
+        if (!verifyRes.ok) {
+          showFeedback(verifyData.error || 'Server payment verification failed.', true);
+          return;
         }
 
-        async function loadAccount() {
-            const res = await fetch('/api/account/status', { headers: authHeaders(), credentials: 'include' });
-            if (!res.ok) {
-                window.location.href = '/index.html';
-                return;
-            }
-            const data = await res.json();
-            const u = data.user || {};
-            const s = data.subscription || {};
+        setPayStatus(`Verified (${verifyData.payment_reference}) — NPR 300/month active for 30 days.`);
+        showFeedback('Payment verified through server and NPR 300/month plan activated!');
+        loadAccount();
+      } finally {
+        payBtn.disabled = false;
+        payBtn.textContent = 'Pay NPR 300 & Auto-Verify via Server';
+      }
+    });
 
-            document.getElementById('header-user-label').textContent = u.name || 'User';
-            document.getElementById('profile-name').textContent = u.name || '—';
-            document.getElementById('profile-email').textContent = u.email || '—';
-            document.getElementById('profile-verified').textContent = u.email_verified ? 'Yes' : 'Pending';
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders(), credentials: 'include' });
+      localStorage.removeItem('pf_token');
+      window.location.href = '/index.html';
+    });
 
-            document.getElementById('sub-plan').textContent = `${s.plan_name || 'PulseFlow Monthly'} (NPR ${s.plan_price_npr || 300}/mo)`;
-            document.getElementById('sub-status').textContent =
-                s.status === 'trialing' ? `Trialing (${s.days_remaining || 0} days left)` : (s.status || '—');
-            document.getElementById('sub-end').textContent = s.current_period_end || s.trial_ends_at || '—';
-        }
-
-        document.getElementById('start-trial-btn').addEventListener('click', async () => {
-            const res = await fetch('/api/subscription/start-trial', {
-                method: 'POST',
-                headers: authHeaders(),
-                credentials: 'include',
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                showAccountMsg(data.error || 'Could not start trial.', true);
-                return;
-            }
-            showAccountMsg('7-day free trial started.');
-            loadAccount();
-        });
-
-        document.getElementById('activate-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const payment_method = document.getElementById('payment-method').value;
-            const payment_reference = document.getElementById('payment-ref').value.trim();
-            const res = await fetch('/api/subscription/activate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                credentials: 'include',
-                body: JSON.stringify({ payment_method, payment_reference }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                showAccountMsg(data.error || 'Activation failed.', true);
-                return;
-            }
-            showAccountMsg('Subscription activated for 30 days.');
-            e.target.reset();
-            loadAccount();
-        });
-
-        document.getElementById('logout-btn').addEventListener('click', async () => {
-            localStorage.removeItem('pf_token');
-            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-            window.location.href = '/index.html';
-        });
-
-        document.addEventListener('DOMContentLoaded', loadAccount);
-    </script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const auth = await checkLoginStatus();
+      if (!auth.authenticated) {
+        window.location.href = '/index.html';
+        return;
+      }
+      document.getElementById('header-user-label').textContent = auth.user?.name || 'User';
+      loadAccount();
+    });
+  </script>
 </body>
-
 </html>
