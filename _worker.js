@@ -4,9 +4,20 @@ import { ensureMetaPagesTable, syncMetaPagesAndInstagram, publishPostToMeta } fr
 const PLAN_NAME = 'PulseFlow Monthly';
 const PLAN_PRICE_NPR = 300;
 const TRIAL_DAYS = 7;
+
 const DEFAULT_AI_TEXT_MODELS = [
   '@cf/meta/llama-4-scout-17b-16e-instruct',
   '@cf/google/gemma-4-26b-a4b-it',
+];
+
+const DEFAULT_AI_IMAGE_MODELS = [
+  '@cf/black-forest-labs/flux-2-klein-4b',
+  '@cf/bytedance/sdxl-lightning',
+];
+
+const DEFAULT_AI_VISION_MODELS = [
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
 ];
 
 async function sha256Hex(text) {
@@ -222,6 +233,58 @@ async function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) {
   );
 }
 
+function parseDataUrl(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    return null;
+  }
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return null;
+
+  const meta = dataUrl.slice(5, commaIdx);
+  const base64Data = dataUrl.slice(commaIdx + 1);
+  const mimeType = meta.split(';')[0] || 'image/png';
+  const isBase64 = meta.includes(';base64');
+
+  const rawStr = isBase64 ? atob(base64Data) : decodeURIComponent(base64Data);
+  const bytes = new Uint8Array(rawStr.length);
+  for (let i = 0; i < rawStr.length; i++) {
+    bytes[i] = rawStr.charCodeAt(i);
+  }
+
+  return { mimeType, base64: base64Data, bytes };
+}
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function extractImageBytesAndMime(aiResult, fallbackMime = 'image/png') {
+  if (aiResult instanceof ArrayBuffer) {
+    return { bytes: new Uint8Array(aiResult), mimeType: fallbackMime };
+  }
+  if (ArrayBuffer.isView(aiResult)) {
+    return {
+      bytes: new Uint8Array(aiResult.buffer, aiResult.byteOffset, aiResult.byteLength),
+      mimeType: fallbackMime,
+    };
+  }
+  if (aiResult && typeof aiResult === 'object' && typeof aiResult.image === 'string') {
+    const cleaned = aiResult.image.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+    const binary = atob(cleaned);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { bytes, mimeType: 'image/jpeg' };
+  }
+  return null;
+}
+
 function extractAiText(aiResult) {
   if (!aiResult) return '';
   if (typeof aiResult === 'string') return aiResult.trim();
@@ -238,28 +301,91 @@ function extractAiText(aiResult) {
   return '';
 }
 
-async function generateCaptionWithWorkersAi(env, promptText) {
+async function generateImageWithWorkersAi(env, promptText) {
   const candidates = [
-    ...(env.AI_TEXT_MODEL ? [String(env.AI_TEXT_MODEL).trim()] : []),
-    ...DEFAULT_AI_TEXT_MODELS,
+    ...(env.AI_IMAGE_MODEL ? [String(env.AI_IMAGE_MODEL).trim()] : []),
+    ...DEFAULT_AI_IMAGE_MODELS,
   ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   let lastError = null;
-
   for (const model of candidates) {
     try {
+      const rawOutput = await env.AI.run(model, {
+        prompt: promptText,
+        num_steps: model.includes('lightning') ? 4 : 20,
+        width: 1024,
+        height: 1024,
+      });
+
+      const parsed = extractImageBytesAndMime(rawOutput, 'image/png');
+      if (parsed && parsed.bytes.length > 0) {
+        const b64 = bytesToBase64(parsed.bytes);
+        return {
+          model,
+          mimeType: parsed.mimeType,
+          imageDataUrl: `data:${parsed.mimeType};base64,${b64}`,
+        };
+      }
+      lastError = new Error(`Model ${model} returned empty image data.`);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Failed to generate image with Workers AI.');
+}
+
+async function generateCaptionWithWorkersAi(env, { promptText, platform, title, imageDataUrl, videoMeta }) {
+  const parsedImg = parseDataUrl(imageDataUrl);
+  const candidates = parsedImg
+    ? [
+        ...(env.AI_VISION_MODEL ? [String(env.AI_VISION_MODEL).trim()] : []),
+        ...DEFAULT_AI_VISION_MODELS,
+        ...(env.AI_TEXT_MODEL ? [String(env.AI_TEXT_MODEL).trim()] : []),
+      ]
+    : [
+        ...(env.AI_TEXT_MODEL ? [String(env.AI_TEXT_MODEL).trim()] : []),
+        ...DEFAULT_AI_TEXT_MODELS,
+      ];
+
+  const uniqueModels = candidates.filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
+  const contextLines = [
+    `Platform: ${platform || 'social media'}`,
+    title ? `Post Topic/Title: ${title}` : '',
+    videoMeta?.name ? `Attached Video File: ${videoMeta.name} (${videoMeta.type || 'video'})` : '',
+    promptText || 'Write an engaging social media post caption that matches the attached media.',
+  ].filter(Boolean).join('\n');
+
+  let lastError = null;
+
+  for (const model of uniqueModels) {
+    try {
+      const userContent = parsedImg
+        ? [
+            {
+              type: 'image_url',
+              image_url: { url: imageDataUrl },
+            },
+            {
+              type: 'text',
+              text: `Look closely at the image and write a compelling caption based on what is actually visible in the image.\n${contextLines}`,
+            },
+          ]
+        : contextLines;
+
       const aiResult = await env.AI.run(model, {
         messages: [
           {
             role: 'system',
-            content: 'You are a helpful social media copywriter. Return only the requested post caption without extra commentary.',
+            content:
+              'You are a social media copywriter. When an image or visual context is provided, describe and align with what is actually shown in the media. Output only the final post caption with no preamble or quotes.',
           },
           {
             role: 'user',
-            content: promptText,
+            content: userContent,
           },
         ],
-        max_tokens: 256,
+        max_tokens: 300,
       });
 
       const caption = extractAiText(aiResult);
@@ -709,7 +835,7 @@ export default {
       if (postsRes) return postsRes;
     }
 
-    // 12. API: Workers AI Generation (Images / Text)
+    // 12. API: Workers AI Generation (Images / Video / Vision Captions)
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
         const sub = await getSubscriptionForSession(request, env);
@@ -724,25 +850,59 @@ export default {
           return jsonResponse({ error: 'Workers AI binding (env.AI) is not configured.' }, 500);
         }
 
-        const { prompt, type } = await request.json();
-        if (!prompt || !String(prompt).trim()) {
-          return jsonResponse({ error: 'Prompt is required.' }, 400);
-        }
+        const body = await request.json();
+        const type = body.type || 'caption';
 
         if (type === 'image') {
-          const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
-            prompt: String(prompt).trim(),
-            num_steps: 20,
-            width: 1024,
-            height: 1024,
+          const prompt = String(body.prompt || '').trim();
+          if (!prompt) {
+            return jsonResponse({ error: 'Please enter a prompt to generate an image.' }, 400);
+          }
+          const generated = await generateImageWithWorkersAi(env, prompt);
+          return jsonResponse({
+            imageDataUrl: generated.imageDataUrl,
+            mimeType: generated.mimeType,
+            model: generated.model,
           });
-          return new Response(response, { headers: { 'Content-Type': 'image/png' } });
         }
 
-        const { caption, model } = await generateCaptionWithWorkersAi(env, String(prompt).trim());
+        if (type === 'video') {
+          if (!env.AI_VIDEO_MODEL) {
+            return jsonResponse(
+              {
+                error: 'No AI video model is configured in env.AI_VIDEO_MODEL. Generate an AI image instead or upload a video file.',
+                supportsVideoAi: false,
+              },
+              501
+            );
+          }
+          const prompt = String(body.prompt || '').trim();
+          if (!prompt) {
+            return jsonResponse({ error: 'Please enter a prompt for video generation.' }, 400);
+          }
+          const videoOut = await env.AI.run(String(env.AI_VIDEO_MODEL).trim(), { prompt });
+          return jsonResponse({ video: videoOut, model: env.AI_VIDEO_MODEL });
+        }
+
+        const promptText = String(body.prompt || '').trim();
+        const imageDataUrl = body.imageDataUrl || '';
+        const videoMeta = body.videoMeta || null;
+
+        if (!promptText && !imageDataUrl && !videoMeta?.name && !body.title) {
+          return jsonResponse({ error: 'Select/generate an image, upload a video, or enter a topic first.' }, 400);
+        }
+
+        const { caption, model } = await generateCaptionWithWorkersAi(env, {
+          promptText,
+          platform: body.platform,
+          title: body.title,
+          imageDataUrl,
+          videoMeta,
+        });
+
         return jsonResponse({ response: caption, model });
       } catch (err) {
-        return jsonResponse({ error: err.message || 'AI caption generation failed.' }, 500);
+        return jsonResponse({ error: err.message || 'AI generation failed.' }, 500);
       }
     }
 

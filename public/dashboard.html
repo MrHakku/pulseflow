@@ -1,164 +1,228 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard — PulseFlow</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard — PulseFlow</title>
+    <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
+    <link rel="apple-touch-icon" href="/PulseFlowNP.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
+
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-      <a href="/index.html" class="flex items-center gap-3 shrink-0">
-        <span class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
-          <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
-        </span>
-        <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
-      </a>
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+            <a href="/index.html" class="flex items-center gap-3 shrink-0">
+                <span
+                    class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
+                    <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
+                </span>
+                <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
+            </a>
 
-      <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
-        <a href="/dashboard.html" class="text-white font-semibold">Dashboard</a>
-        <a href="/accounts.html" id="header-user-btn" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
-          <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
-          <span id="header-user-label">User</span>
-        </a>
-      </nav>
-    </div>
-  </header>
+            <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
+                <a href="/dashboard.html" class="text-white font-semibold">Dashboard</a>
+                <a href="/accounts.html" id="header-user-btn"
+                    class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
+                    <span
+                        class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
+                    <span id="header-user-label">User</span>
+                </a>
+            </nav>
+        </div>
+    </header>
 
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-8">
-    <div id="sub-banner" class="hidden p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4">
-      <span id="sub-text"></span>
-      <a href="/accounts.html" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">Manage Account &amp; Plan</a>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 class="text-xl font-bold text-white">Post Scheduler</h1>
-            <p class="text-xs text-slate-400">Schedule a single post or queue multiple posts with separate times and media files.</p>
-          </div>
-
-          <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs font-semibold">
-            <button id="mode-single" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition">Single Post</button>
-            <button id="mode-multiple" type="button" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Multiple Posts</button>
-          </div>
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-8">
+        <div id="sub-banner"
+            class="hidden p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4">
+            <span id="sub-text"></span>
+            <a href="/accounts.html"
+                class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">Manage
+                Account &amp; Plan</a>
         </div>
 
-        <form id="scheduler-form" class="space-y-4">
-          <div id="post-items-container" class="space-y-4"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-xl font-bold text-white">Post Scheduler</h1>
+                        <p class="text-xs text-slate-400">Schedule a single post or queue multiple posts with AI
+                            visuals, media uploads, and visual captions.</p>
+                    </div>
 
-          <div id="add-post-row" class="hidden">
-            <button id="add-post-btn" type="button" class="w-full py-2.5 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 text-xs font-semibold text-indigo-300 transition">
-              + Add Another Post to Batch
-            </button>
-          </div>
+                    <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs font-semibold">
+                        <button id="mode-single" type="button"
+                            class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white transition">Single Post</button>
+                        <button id="mode-multiple" type="button"
+                            class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Multiple
+                            Posts</button>
+                    </div>
+                </div>
 
-          <div id="post-feedback" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+                <form id="scheduler-form" class="space-y-4">
+                    <div id="post-items-container" class="space-y-4"></div>
 
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span id="queue-count-label" class="text-xs text-slate-400">1 post ready to schedule</span>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
-              Schedule Post(s)
-            </button>
-          </div>
-        </form>
-      </section>
+                    <div id="add-post-row" class="hidden">
+                        <button id="add-post-btn" type="button"
+                            class="w-full py-2.5 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 text-xs font-semibold text-indigo-300 transition">
+                            + Add Another Post to Batch
+                        </button>
+                    </div>
 
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-        <h2 class="text-lg font-bold text-white">Connected Channels</h2>
-        <p class="text-xs text-slate-400">Link accounts via OAuth or open <a href="/accounts.html" class="text-indigo-400 underline">Accounts</a> to manage your trial and NPR 300/month plan.</p>
-        <div class="flex flex-col gap-2.5">
-          <a href="/api/auth/meta" class="w-full text-center py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition">Connect Meta</a>
-          <a href="/api/auth/youtube" class="w-full text-center py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">Connect YouTube</a>
-          <a href="/api/auth/linkedin" class="w-full text-center py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-600 text-sm font-semibold text-white transition">Connect LinkedIn</a>
+                    <div id="post-feedback" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <span id="queue-count-label" class="text-xs text-slate-400">1 post ready to schedule</span>
+                        <button type="submit"
+                            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
+                            Schedule Post(s)
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+                <h2 class="text-lg font-bold text-white">Connected Channels</h2>
+                <p class="text-xs text-slate-400">Link accounts via OAuth or open <a href="/accounts.html"
+                        class="text-indigo-400 underline">Accounts</a> to manage your trial and NPR 300/month plan.</p>
+                <div class="flex flex-col gap-2.5">
+                    <a href="/api/auth/meta"
+                        class="w-full text-center py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition">Connect
+                        Meta</a>
+                    <a href="/api/auth/youtube"
+                        class="w-full text-center py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">Connect
+                        YouTube</a>
+                    <a href="/api/auth/linkedin"
+                        class="w-full text-center py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-600 text-sm font-semibold text-white transition">Connect
+                        LinkedIn</a>
+                </div>
+                <ul id="accounts-list" class="space-y-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
+                    <li class="text-slate-500">Loading connected accounts...</li>
+                </ul>
+            </section>
         </div>
-        <ul id="accounts-list" class="space-y-2 pt-2 border-t border-slate-800 text-xs text-slate-300">
-          <li class="text-slate-500">Loading connected accounts...</li>
-        </ul>
-      </section>
-    </div>
 
-    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-white">Scheduled Queue</h2>
-        <button id="refresh-posts-btn" type="button" class="text-xs text-indigo-400 hover:underline">Refresh</button>
-      </div>
-      <div id="posts-list" class="divide-y divide-slate-800 text-sm">
-        <p class="py-4 text-slate-500">Loading scheduled posts...</p>
-      </div>
-    </section>
-  </main>
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Scheduled Queue</h2>
+                <button id="refresh-posts-btn" type="button"
+                    class="text-xs text-indigo-400 hover:underline">Refresh</button>
+            </div>
+            <div id="posts-list" class="divide-y divide-slate-800 text-sm">
+                <p class="py-4 text-slate-500">Loading scheduled posts...</p>
+            </div>
+        </section>
+    </main>
 
-  <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
-    <div class="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-      <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
-      <div class="flex flex-wrap items-center gap-5">
-        <a href="/accounts.html" class="hover:text-slate-200 transition">Accounts</a>
-        <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
-        <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
-      </div>
-    </div>
-  </footer>
+    <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
+        <div
+            class="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
+            <div class="flex flex-wrap items-center gap-5">
+                <a href="/accounts.html" class="hover:text-slate-200 transition">Accounts</a>
+                <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
+                <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
+            </div>
+        </div>
+    </footer>
 
-  <script>
-    document.getElementById('footer-year').textContent = new Date().getFullYear();
+    <script>
+        document.getElementById('footer-year').textContent = new Date().getFullYear();
 
-    let scheduleMode = 'single';
-    let cardCounter = 0;
+        let scheduleMode = 'single';
+        let cardCounter = 0;
 
-    function authHeaders() {
-      const token = localStorage.getItem('pf_token');
-      return token ? { Authorization: `Bearer ${token}` } : {};
-    }
+        function authHeaders() {
+            const token = localStorage.getItem('pf_token');
+            return token ? { Authorization: `Bearer ${token}` } : {};
+        }
 
-    async function checkLoginStatus() {
-      const res = await fetch('/api/auth/verify', {
-        method: 'GET',
-        headers: authHeaders(),
-        credentials: 'include',
-      });
-      if (!res.ok) return { authenticated: false, user: null };
-      return await res.json();
-    }
+        async function checkLoginStatus() {
+            const res = await fetch('/api/auth/verify', {
+                method: 'GET',
+                headers: authHeaders(),
+                credentials: 'include',
+            });
+            if (!res.ok) return { authenticated: false, user: null };
+            return await res.json();
+        }
 
-    function showFeedback(msg, isError = false) {
-      const el = document.getElementById('post-feedback');
-      el.textContent = msg;
-      el.className = `text-sm rounded-xl px-4 py-3 border ${
-        isError
-          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-      }`;
-      el.classList.remove('hidden');
-    }
+        function showFeedback(msg, isError = false) {
+            const el = document.getElementById('post-feedback');
+            el.textContent = msg;
+            el.className = `text-sm rounded-xl px-4 py-3 border ${isError
+                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                }`;
+            el.classList.remove('hidden');
+        }
 
-    function updateQueueLabel() {
-      const count = document.querySelectorAll('.post-card').length;
-      document.getElementById('queue-count-label').textContent =
-        `${count} ${count === 1 ? 'post' : 'posts'} ready to schedule`;
-    }
+        function updateQueueLabel() {
+            const count = document.querySelectorAll('.post-card').length;
+            document.getElementById('queue-count-label').textContent =
+                `${count} ${count === 1 ? 'post' : 'posts'} ready to schedule`;
+        }
 
-    function fileToDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
+        function fileToDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
 
-    function createPostCard(index) {
-      cardCounter += 1;
-      const id = cardCounter;
-      const div = document.createElement('div');
-      div.className = 'post-card bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3';
-      div.dataset.cardId = id;
+        function captureVideoFrameDataUrl(videoFile) {
+            return new Promise((resolve) => {
+                const video = document.createElement('video');
+                const objectUrl = URL.createObjectURL(videoFile);
+                video.preload = 'metadata';
+                video.muted = true;
+                video.playsInline = true;
+                video.src = objectUrl;
 
-      div.innerHTML = `
+                const cleanup = () => URL.revokeObjectURL(objectUrl);
+
+                video.onloadedmetadata = () => {
+                    video.currentTime = Math.min(0.5, (video.duration || 1) / 4);
+                };
+
+                video.onseeked = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = video.videoWidth || 640;
+                        canvas.height = video.videoHeight || 360;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        const frameUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        cleanup();
+                        resolve(frameUrl);
+                    } catch {
+                        cleanup();
+                        resolve('');
+                    }
+                };
+
+                video.onerror = () => {
+                    cleanup();
+                    resolve('');
+                };
+            });
+        }
+
+        function createPostCard(index) {
+            cardCounter += 1;
+            const id = cardCounter;
+            const div = document.createElement('div');
+            div.className = 'post-card bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3';
+            div.dataset.cardId = id;
+            div.dataset.aiImageUrl = '';
+            div.dataset.aiImageName = '';
+
+            div.innerHTML = `
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-indigo-300">Post #${index}</span>
+          <span class="post-num-label text-xs font-bold uppercase tracking-wider text-indigo-300">Post #${index}</span>
           <button type="button" class="remove-card-btn text-xs text-rose-400 hover:underline ${scheduleMode === 'single' ? 'hidden' : ''}">Remove</button>
         </div>
 
@@ -182,203 +246,379 @@
           <input type="text" required placeholder="Post title" class="post-title w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white" />
         </div>
 
+        <div class="space-y-2 rounded-xl bg-slate-900/70 border border-slate-800/90 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-medium text-slate-300">Image or Video</label>
+            <button type="button" class="open-media-ai-btn text-xs font-semibold text-indigo-400 hover:underline">
+              Generate Image or Video with AI
+            </button>
+          </div>
+
+          <input type="file" multiple accept="image/*,video/*" class="post-files block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700" />
+
+          <div class="media-ai-panel hidden pt-2 border-t border-slate-800 space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select class="media-ai-type rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white">
+                <option value="image">Generate Image</option>
+                <option value="video">Generate Video</option>
+              </select>
+              <span class="text-slate-400">Enter prompt for AI media:</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" placeholder="Describe the image or video you want AI to create..." class="media-ai-prompt flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+              <button type="button" class="run-media-ai-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shrink-0 transition">
+                Create Media
+              </button>
+            </div>
+          </div>
+
+          <div class="media-preview-box hidden pt-2 space-y-2"></div>
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-medium text-slate-300">Caption</label>
-            <button type="button" class="ai-btn text-xs text-indigo-400 hover:underline">Generate with AI</button>
+            <button type="button" class="ai-caption-btn text-xs font-semibold text-indigo-400 hover:underline">Generate with AI</button>
           </div>
-          <textarea rows="3" required placeholder="Write post content..." class="post-content w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white"></textarea>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Upload Media Files (Images / Videos)</label>
-          <input type="file" multiple accept="image/*,video/*" class="post-files block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700" />
-          <div class="file-preview mt-2 flex flex-wrap gap-2 text-xs text-slate-400"></div>
+          <textarea rows="3" required placeholder="Write post content or click Generate with AI after selecting/generating media..." class="post-content w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white"></textarea>
         </div>
       `;
 
-      const fileInput = div.querySelector('.post-files');
-      const preview = div.querySelector('.file-preview');
-      fileInput.addEventListener('change', () => {
-        const files = [...fileInput.files];
-        preview.innerHTML = files.length
-          ? files.map((f) => `<span class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">${f.name} (${Math.round(f.size / 1024)} KB)</span>`).join('')
-          : '';
-      });
+            const fileInput = div.querySelector('.post-files');
+            const mediaAiPanel = div.querySelector('.media-ai-panel');
+            const openMediaAiBtn = div.querySelector('.open-media-ai-btn');
+            const runMediaAiBtn = div.querySelector('.run-media-ai-btn');
+            const mediaPreviewBox = div.querySelector('.media-preview-box');
 
-      div.querySelector('.ai-btn').addEventListener('click', async () => {
-        const title = div.querySelector('.post-title').value.trim() || 'social post';
-        const platform = div.querySelector('.post-platform').value;
-        const res = await fetch('/api/ai/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
-          credentials: 'include',
-          body: JSON.stringify({
-            type: 'text',
-            prompt: `Write a short ${platform} post caption about: ${title}`,
-          }),
+            function renderMediaPreviews() {
+                const files = [...fileInput.files];
+                const hasAiImage = Boolean(div.dataset.aiImageUrl);
+                mediaPreviewBox.innerHTML = '';
+
+                if (!files.length && !hasAiImage) {
+                    mediaPreviewBox.classList.add('hidden');
+                    return;
+                }
+
+                mediaPreviewBox.classList.remove('hidden');
+
+                if (hasAiImage) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-lg p-2';
+                    wrap.innerHTML = `
+            <img src="${div.dataset.aiImageUrl}" alt="AI Generated Media" class="h-20 w-20 object-cover rounded-md shrink-0 border border-slate-700" />
+            <div class="text-xs space-y-1">
+              <p class="font-semibold text-emerald-300">AI Generated Image</p>
+              <p class="text-slate-400">${div.dataset.aiImageName || 'ai-generated.png'}</p>
+            </div>
+          `;
+                    mediaPreviewBox.appendChild(wrap);
+                }
+
+                for (const f of files) {
+                    const url = URL.createObjectURL(f);
+                    const wrap = document.createElement('div');
+                    wrap.className = 'flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-lg p-2';
+                    if (f.type.startsWith('image/')) {
+                        wrap.innerHTML = `
+              <img src="${url}" alt="${f.name}" class="h-20 w-20 object-cover rounded-md shrink-0 border border-slate-700" />
+              <div class="text-xs space-y-1">
+                <p class="font-semibold text-slate-200">${f.name}</p>
+                <p class="text-slate-400">${Math.round(f.size / 1024)} KB • Image</p>
+              </div>
+            `;
+                    } else if (f.type.startsWith('video/')) {
+                        wrap.innerHTML = `
+              <video src="${url}" controls class="h-20 w-28 object-cover rounded-md shrink-0 border border-slate-700"></video>
+              <div class="text-xs space-y-1">
+                <p class="font-semibold text-slate-200">${f.name}</p>
+                <p class="text-slate-400">${Math.round(f.size / 1024)} KB • Video</p>
+              </div>
+            `;
+                    } else {
+                        wrap.innerHTML = `<p class="text-xs text-slate-300">${f.name} (${Math.round(f.size / 1024)} KB)</p>`;
+                    }
+                    mediaPreviewBox.appendChild(wrap);
+                }
+            }
+
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files.length > 0) {
+                    div.dataset.aiImageUrl = '';
+                    div.dataset.aiImageName = '';
+                }
+                renderMediaPreviews();
+            });
+
+            openMediaAiBtn.addEventListener('click', () => {
+                mediaAiPanel.classList.toggle('hidden');
+                if (!mediaAiPanel.classList.contains('hidden')) {
+                    div.querySelector('.media-ai-prompt').focus();
+                }
+            });
+
+            runMediaAiBtn.addEventListener('click', async () => {
+                const mediaType = div.querySelector('.media-ai-type').value;
+                const promptInput = div.querySelector('.media-ai-prompt');
+                const prompt = promptInput.value.trim();
+
+                if (!prompt) {
+                    showFeedback('Please type a prompt for AI media generation.', true);
+                    promptInput.focus();
+                    return;
+                }
+
+                runMediaAiBtn.disabled = true;
+                runMediaAiBtn.textContent = 'Generating...';
+
+                try {
+                    const res = await fetch('/api/ai/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                        credentials: 'include',
+                        body: JSON.stringify({ type: mediaType, prompt }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+
+                    if (!res.ok) {
+                        showFeedback(data.error || 'AI media generation failed.', true);
+                        return;
+                    }
+
+                    if (data.imageDataUrl) {
+                        fileInput.value = '';
+                        div.dataset.aiImageUrl = data.imageDataUrl;
+                        div.dataset.aiImageName = `ai-${Date.now()}.png`;
+                        renderMediaPreviews();
+                        showFeedback('AI image generated and attached to post.');
+                    }
+                } finally {
+                    runMediaAiBtn.disabled = false;
+                    runMediaAiBtn.textContent = 'Create Media';
+                }
+            });
+
+            div.querySelector('.ai-caption-btn').addEventListener('click', async () => {
+                const captionBtn = div.querySelector('.ai-caption-btn');
+                const title = div.querySelector('.post-title').value.trim();
+                const platform = div.querySelector('.post-platform').value;
+                const mediaPrompt = div.querySelector('.media-ai-prompt').value.trim();
+                const files = [...fileInput.files];
+
+                let imageDataUrl = div.dataset.aiImageUrl || '';
+                let videoMeta = null;
+
+                const uploadedImage = files.find((f) => f.type.startsWith('image/'));
+                const uploadedVideo = files.find((f) => f.type.startsWith('video/'));
+
+                if (uploadedImage) {
+                    imageDataUrl = await fileToDataUrl(uploadedImage);
+                } else if (uploadedVideo) {
+                    videoMeta = { name: uploadedVideo.name, type: uploadedVideo.type, size: uploadedVideo.size };
+                    const frame = await captureVideoFrameDataUrl(uploadedVideo);
+                    if (frame) imageDataUrl = frame;
+                }
+
+                const promptText =
+                    mediaPrompt ||
+                    (imageDataUrl
+                        ? 'Write an engaging social media caption that matches this image/visual.'
+                        : `Write a short ${platform} post caption about: ${title || 'social media post'}`);
+
+                captionBtn.disabled = true;
+                captionBtn.textContent = 'Generating...';
+
+                try {
+                    const res = await fetch('/api/ai/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                        credentials: 'include',
+                        body: JSON.stringify({
+                            type: 'caption',
+                            prompt: promptText,
+                            platform,
+                            title,
+                            imageDataUrl,
+                            videoMeta,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        showFeedback(data.error || 'AI caption generation failed.', true);
+                        return;
+                    }
+                    const generatedCaption = data.response || data.result?.response || '';
+                    if (generatedCaption) {
+                        div.querySelector('.post-content').value = generatedCaption;
+                        showFeedback('Caption generated based on your media.');
+                    }
+                } finally {
+                    captionBtn.disabled = false;
+                    captionBtn.textContent = 'Generate with AI';
+                }
+            });
+
+            div.querySelector('.remove-card-btn').addEventListener('click', () => {
+                const cards = document.querySelectorAll('.post-card');
+                if (cards.length > 1) {
+                    div.remove();
+                    renumberCards();
+                    updateQueueLabel();
+                }
+            });
+
+            return div;
+        }
+
+        function renumberCards() {
+            const cards = [...document.querySelectorAll('.post-card')];
+            cards.forEach((card, idx) => {
+                card.querySelector('.post-num-label').textContent = `Post #${idx + 1}`;
+                const removeBtn = card.querySelector('.remove-card-btn');
+                removeBtn.classList.toggle('hidden', scheduleMode === 'single' || cards.length === 1);
+            });
+        }
+
+        function setScheduleMode(mode) {
+            scheduleMode = mode;
+            const isSingle = mode === 'single';
+            document.getElementById('mode-single').className =
+                `px-3 py-1.5 rounded-lg transition ${isSingle ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
+            document.getElementById('mode-multiple').className =
+                `px-3 py-1.5 rounded-lg transition ${!isSingle ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
+            document.getElementById('add-post-row').classList.toggle('hidden', isSingle);
+
+            const container = document.getElementById('post-items-container');
+            const cards = [...container.querySelectorAll('.post-card')];
+            if (isSingle && cards.length > 1) {
+                cards.slice(1).forEach((c) => c.remove());
+            }
+            if (!isSingle && cards.length < 2) {
+                container.appendChild(createPostCard(2));
+            }
+            renumberCards();
+            updateQueueLabel();
+        }
+
+        document.getElementById('mode-single').addEventListener('click', () => setScheduleMode('single'));
+        document.getElementById('mode-multiple').addEventListener('click', () => setScheduleMode('multiple'));
+
+        document.getElementById('add-post-btn').addEventListener('click', () => {
+            const container = document.getElementById('post-items-container');
+            const nextIndex = container.querySelectorAll('.post-card').length + 1;
+            container.appendChild(createPostCard(nextIndex));
+            renumberCards();
+            updateQueueLabel();
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showFeedback(data.error || 'AI generation failed.', true);
-          return;
-        }
-        const text = data.response || data.result?.response || '';
-        if (text) div.querySelector('.post-content').value = text;
-      });
 
-      div.querySelector('.remove-card-btn').addEventListener('click', () => {
-        const cards = document.querySelectorAll('.post-card');
-        if (cards.length > 1) {
-          div.remove();
-          renumberCards();
-          updateQueueLabel();
-        }
-      });
+        document.getElementById('scheduler-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const cards = [...document.querySelectorAll('.post-card')];
+            let created = 0;
 
-      return div;
-    }
+            for (const card of cards) {
+                const files = [...card.querySelector('.post-files').files];
+                const attachments = [];
 
-    function renumberCards() {
-      const cards = [...document.querySelectorAll('.post-card')];
-      cards.forEach((card, idx) => {
-        card.querySelector('span').textContent = `Post #${idx + 1}`;
-        const removeBtn = card.querySelector('.remove-card-btn');
-        removeBtn.classList.toggle('hidden', scheduleMode === 'single' || cards.length === 1);
-      });
-    }
+                if (card.dataset.aiImageUrl) {
+                    attachments.push({
+                        name: card.dataset.aiImageName || 'ai-generated.png',
+                        type: 'image/png',
+                        data: card.dataset.aiImageUrl,
+                    });
+                }
 
-    function setScheduleMode(mode) {
-      scheduleMode = mode;
-      const isSingle = mode === 'single';
-      document.getElementById('mode-single').className =
-        `px-3 py-1.5 rounded-lg transition ${isSingle ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
-      document.getElementById('mode-multiple').className =
-        `px-3 py-1.5 rounded-lg transition ${!isSingle ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
-      document.getElementById('add-post-row').classList.toggle('hidden', isSingle);
+                for (const file of files) {
+                    const dataUrl = await fileToDataUrl(file);
+                    attachments.push({ name: file.name, type: file.type, data: dataUrl });
+                }
 
-      const container = document.getElementById('post-items-container');
-      const cards = [...container.querySelectorAll('.post-card')];
-      if (isSingle && cards.length > 1) {
-        cards.slice(1).forEach((c) => c.remove());
-      }
-      if (!isSingle && cards.length < 2) {
-        container.appendChild(createPostCard(2));
-      }
-      renumberCards();
-      updateQueueLabel();
-    }
+                const payload = {
+                    platform: card.querySelector('.post-platform').value,
+                    title: card.querySelector('.post-title').value.trim(),
+                    content: card.querySelector('.post-content').value.trim(),
+                    scheduled_date: card.querySelector('.post-date').value,
+                    attachments,
+                    status: 'queue',
+                };
 
-    document.getElementById('mode-single').addEventListener('click', () => setScheduleMode('single'));
-    document.getElementById('mode-multiple').addEventListener('click', () => setScheduleMode('multiple'));
+                const res = await fetch('/api/posts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    credentials: 'include',
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showFeedback(data.error || `Failed to schedule ${payload.title}.`, true);
+                    return;
+                }
+                created += 1;
+            }
 
-    document.getElementById('add-post-btn').addEventListener('click', () => {
-      const container = document.getElementById('post-items-container');
-      const nextIndex = container.querySelectorAll('.post-card').length + 1;
-      container.appendChild(createPostCard(nextIndex));
-      renumberCards();
-      updateQueueLabel();
-    });
-
-    document.getElementById('scheduler-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const cards = [...document.querySelectorAll('.post-card')];
-      let created = 0;
-
-      for (const card of cards) {
-        const files = [...card.querySelector('.post-files').files];
-        const attachments = [];
-        for (const file of files) {
-          const dataUrl = await fileToDataUrl(file);
-          attachments.push({ name: file.name, type: file.type, data: dataUrl });
-        }
-
-        const payload = {
-          platform: card.querySelector('.post-platform').value,
-          title: card.querySelector('.post-title').value.trim(),
-          content: card.querySelector('.post-content').value.trim(),
-          scheduled_date: card.querySelector('.post-date').value,
-          attachments,
-          status: 'queue',
-        };
-
-        const res = await fetch('/api/posts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
-          credentials: 'include',
-          body: JSON.stringify(payload),
+            showFeedback(`Scheduled ${created} ${created === 1 ? 'post' : 'posts'} into your queue.`);
+            const container = document.getElementById('post-items-container');
+            container.innerHTML = '';
+            container.appendChild(createPostCard(1));
+            if (scheduleMode === 'multiple') {
+                container.appendChild(createPostCard(2));
+            }
+            renumberCards();
+            updateQueueLabel();
+            loadPosts();
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showFeedback(data.error || `Failed to schedule ${payload.title}.`, true);
-          return;
+
+        async function loadAccountStatus() {
+            const res = await fetch('/api/account/status', { headers: authHeaders(), credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.user) {
+                document.getElementById('header-user-label').textContent = data.user.name || 'User';
+            }
+            if (data.subscription) {
+                const banner = document.getElementById('sub-banner');
+                const text = document.getElementById('sub-text');
+                banner.classList.remove('hidden');
+                if (data.subscription.status === 'trialing') {
+                    banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-indigo-500/10 border-indigo-500/30 text-indigo-200';
+                    text.textContent = `Free Trial Active — ${data.subscription.days_remaining} day(s) remaining (NPR ${data.subscription.plan_price_npr}/month after trial).`;
+                } else if (data.subscription.status === 'active') {
+                    banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-emerald-500/10 border-emerald-500/30 text-emerald-200';
+                    text.textContent = `Subscription Active — ${data.subscription.plan_name} (NPR ${data.subscription.plan_price_npr}/month).`;
+                } else {
+                    banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-rose-500/10 border-rose-500/30 text-rose-200';
+                    text.textContent = 'Trial or subscription expired. Activate NPR 300/month to schedule new posts.';
+                }
+            }
         }
-        created += 1;
-      }
 
-      showFeedback(`Scheduled ${created} ${created === 1 ? 'post' : 'posts'} into your queue.`);
-      const container = document.getElementById('post-items-container');
-      container.innerHTML = '';
-      container.appendChild(createPostCard(1));
-      if (scheduleMode === 'multiple') {
-        container.appendChild(createPostCard(2));
-      }
-      renumberCards();
-      updateQueueLabel();
-      loadPosts();
-    });
-
-    async function loadAccountStatus() {
-      const res = await fetch('/api/account/status', { headers: authHeaders(), credentials: 'include' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.user) {
-        document.getElementById('header-user-label').textContent = data.user.name || 'User';
-      }
-      if (data.subscription) {
-        const banner = document.getElementById('sub-banner');
-        const text = document.getElementById('sub-text');
-        banner.classList.remove('hidden');
-        if (data.subscription.status === 'trialing') {
-          banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-indigo-500/10 border-indigo-500/30 text-indigo-200';
-          text.textContent = `Free Trial Active — ${data.subscription.days_remaining} day(s) remaining (NPR ${data.subscription.plan_price_npr}/month after trial).`;
-        } else if (data.subscription.status === 'active') {
-          banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-emerald-500/10 border-emerald-500/30 text-emerald-200';
-          text.textContent = `Subscription Active — ${data.subscription.plan_name} (NPR ${data.subscription.plan_price_npr}/month).`;
-        } else {
-          banner.className = 'p-4 rounded-xl border text-sm flex flex-wrap items-center justify-between gap-4 bg-rose-500/10 border-rose-500/30 text-rose-200';
-          text.textContent = 'Trial or subscription expired. Activate NPR 300/month to schedule new posts.';
-        }
-      }
-    }
-
-    async function loadAccounts() {
-      const list = document.getElementById('accounts-list');
-      const res = await fetch('/api/accounts', { headers: authHeaders(), credentials: 'include' });
-      const rows = await res.json().catch(() => []);
-      if (!Array.isArray(rows) || rows.length === 0) {
-        list.innerHTML = '<li class="text-slate-500">No social accounts connected yet.</li>';
-        return;
-      }
-      list.innerHTML = rows
-        .map((r) => `<li class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
+        async function loadAccounts() {
+            const list = document.getElementById('accounts-list');
+            const res = await fetch('/api/accounts', { headers: authHeaders(), credentials: 'include' });
+            const rows = await res.json().catch(() => []);
+            if (!Array.isArray(rows) || rows.length === 0) {
+                list.innerHTML = '<li class="text-slate-500">No social accounts connected yet.</li>';
+                return;
+            }
+            list.innerHTML = rows
+                .map((r) => `<li class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
           <span class="font-semibold uppercase text-indigo-300">${r.platform}</span>
           <span>${r.account_name}</span>
         </li>`)
-        .join('');
-    }
+                .join('');
+        }
 
-    async function loadPosts() {
-      const list = document.getElementById('posts-list');
-      const res = await fetch('/api/posts', { headers: authHeaders(), credentials: 'include' });
-      const data = await res.json().catch(() => []);
-      const posts = Array.isArray(data) ? data : (data.posts || []);
-      if (posts.length === 0) {
-        list.innerHTML = '<p class="py-4 text-slate-500">No scheduled posts yet.</p>';
-        return;
-      }
-      list.innerHTML = posts
-        .map((p) => `<div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        async function loadPosts() {
+            const list = document.getElementById('posts-list');
+            const res = await fetch('/api/posts', { headers: authHeaders(), credentials: 'include' });
+            const data = await res.json().catch(() => []);
+            const posts = Array.isArray(data) ? data : (data.posts || []);
+            if (posts.length === 0) {
+                list.innerHTML = '<p class="py-4 text-slate-500">No scheduled posts yet.</p>';
+                return;
+            }
+            list.innerHTML = posts
+                .map((p) => `<div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-slate-800 text-indigo-300 mr-2">${p.platform || 'meta'}</span>
             <span class="font-semibold text-white">${p.title || 'Untitled'}</span>
@@ -386,24 +626,25 @@
           </div>
           <div class="text-xs text-slate-400 shrink-0">${p.status || 'queue'} • ${p.scheduled_date || ''}</div>
         </div>`)
-        .join('');
-    }
+                .join('');
+        }
 
-    document.getElementById('refresh-posts-btn').addEventListener('click', loadPosts);
+        document.getElementById('refresh-posts-btn').addEventListener('click', loadPosts);
 
-    document.addEventListener('DOMContentLoaded', async () => {
-      const container = document.getElementById('post-items-container');
-      container.appendChild(createPostCard(1));
-      updateQueueLabel();
+        document.addEventListener('DOMContentLoaded', async () => {
+            const container = document.getElementById('post-items-container');
+            container.appendChild(createPostCard(1));
+            updateQueueLabel();
 
-      const auth = await checkLoginStatus();
-      if (!auth.authenticated) {
-        window.location.href = '/index.html';
-        return;
-      }
-      document.getElementById('header-user-label').textContent = auth.user?.name || 'User';
-      await Promise.all([loadAccountStatus(), loadAccounts(), loadPosts()]);
-    });
-  </script>
+            const auth = await checkLoginStatus();
+            if (!auth.authenticated) {
+                window.location.href = '/index.html';
+                return;
+            }
+            document.getElementById('header-user-label').textContent = auth.user?.name || 'User';
+            await Promise.all([loadAccountStatus(), loadAccounts(), loadPosts()]);
+        });
+    </script>
 </body>
+
 </html>

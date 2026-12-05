@@ -1,251 +1,281 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseFlow — Social Media Scheduler</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PulseFlow — Social Media Scheduler</title>
+    <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
+    <link rel="apple-touch-icon" href="/PulseFlowNP.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
+
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-      <a href="/index.html" class="flex items-center gap-3 shrink-0">
-        <span class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
-          <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
-        </span>
-        <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
-      </a>
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+            <a href="/index.html" class="flex items-center gap-3 shrink-0">
+                <span
+                    class="h-10 w-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
+                    <img src="/PulseFlowNP.png" alt="PulseFlow Logo" class="h-full w-full object-contain" />
+                </span>
+                <span class="text-lg font-bold tracking-tight text-white">PulseFlow</span>
+            </a>
 
-      <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
-        <a href="/dashboard.html" class="hover:text-white transition">Dashboard</a>
-        <a href="/accounts.html" id="header-user-btn" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
-          <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
-          <span id="header-user-label">User</span>
-        </a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
-    <section class="space-y-5">
-      <span class="inline-block text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-        7-Day Free Trial • NPR 300/Month After Trial
-      </span>
-      <h1 class="text-4xl font-bold leading-tight text-white">
-        Schedule posts across Meta, YouTube, and LinkedIn from one workspace.
-      </h1>
-      <p class="text-slate-300 text-base leading-relaxed">
-        Generate captions and visuals with Workers AI, connect social accounts via server-side OAuth, and publish scheduled posts automatically.
-      </p>
-
-      <div id="session-banner" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 flex items-center justify-between gap-4">
-        <span id="session-text">Signed in</span>
-        <div class="flex items-center gap-3 shrink-0">
-          <a href="/dashboard.html" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 transition">Open Dashboard</a>
-          <button id="logout-btn" type="button" class="text-xs text-slate-300 hover:text-white underline">Log out</button>
+            <nav class="flex items-center gap-4 sm:gap-6 text-sm text-slate-300">
+                <a href="/dashboard.html" class="hover:text-white transition">Dashboard</a>
+                <a href="/accounts.html" id="header-user-btn"
+                    class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
+                    <span
+                        class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-xs">👤</span>
+                    <span id="header-user-label">User</span>
+                </a>
+            </nav>
         </div>
-      </div>
-    </section>
+    </header>
 
-    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
-      <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
-        <button id="tab-login" type="button" class="py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white transition">Sign In</button>
-        <button id="tab-register" type="button" class="py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">Create Account</button>
-      </div>
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-12 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
+        <section class="space-y-5">
+            <span
+                class="inline-block text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                7-Day Free Trial • NPR 300/Month After Trial
+            </span>
+            <h1 class="text-4xl font-bold leading-tight text-white">
+                Schedule posts across Meta, YouTube, and LinkedIn from one workspace.
+            </h1>
+            <p class="text-slate-300 text-base leading-relaxed">
+                Generate captions and visuals with Workers AI, connect social accounts via server-side OAuth, and
+                publish scheduled posts automatically.
+            </p>
 
-      <div id="auth-message" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+            <div id="session-banner"
+                class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 flex items-center justify-between gap-4">
+                <span id="session-text">Signed in</span>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="/dashboard.html"
+                        class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 transition">Open
+                        Dashboard</a>
+                    <button id="logout-btn" type="button" class="text-xs text-slate-300 hover:text-white underline">Log
+                        out</button>
+                </div>
+            </div>
+        </section>
 
-      <form id="login-form" class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
-          <input id="login-email" type="email" required placeholder="you@example.com" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl space-y-6">
+            <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button id="tab-login" type="button"
+                    class="py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white transition">Sign In</button>
+                <button id="tab-register" type="button"
+                    class="py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">Create
+                    Account</button>
+            </div>
+
+            <div id="auth-message" class="hidden text-sm rounded-xl px-4 py-3 border"></div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+                    <input id="login-email" type="email" required placeholder="you@example.com"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                    <input id="login-password" type="password" required placeholder="••••••••"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+                <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition">Sign
+                    In</button>
+            </form>
+
+            <form id="register-form" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+                    <input id="reg-name" type="text" placeholder="Your Name"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+                    <input id="reg-email" type="email" required placeholder="you@example.com"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                    <input id="reg-password" type="password" required minlength="6" placeholder="At least 6 characters"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+                </div>
+                <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition">Create
+                    Account &amp; Send Code</button>
+            </form>
+
+            <div id="verify-box" class="hidden pt-4 border-t border-slate-800 space-y-3">
+                <h2 class="text-sm font-semibold text-indigo-300">Verify Your Email (6-Digit Code)</h2>
+                <p class="text-xs text-slate-400">Enter the code sent to <span id="verify-email-label"
+                        class="text-slate-200 font-medium"></span> to activate your 7-day free trial.</p>
+                <div class="flex gap-2">
+                    <input id="verify-code" type="text" maxlength="6" placeholder="123456"
+                        class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-sm text-white tracking-widest focus:outline-none focus:border-indigo-500" />
+                    <button id="verify-btn" type="button"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">Verify</button>
+                </div>
+                <button id="resend-btn" type="button" class="text-xs text-indigo-400 hover:underline">Resend
+                    verification code</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
+        <div
+            class="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
+            <div class="flex flex-wrap items-center gap-5">
+                <a href="/accounts.html" class="hover:text-slate-200 transition">Accounts</a>
+                <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
+                <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
+            </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
-          <input id="login-password" type="password" required placeholder="••••••••" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-        </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition">Sign In</button>
-      </form>
+    </footer>
 
-      <form id="register-form" class="space-y-4 hidden">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
-          <input id="reg-name" type="text" placeholder="Your Name" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
-          <input id="reg-email" type="email" required placeholder="you@example.com" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
-          <input id="reg-password" type="password" required minlength="6" placeholder="At least 6 characters" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-        </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition">Create Account &amp; Send Code</button>
-      </form>
+    <script>
+        document.getElementById('footer-year').textContent = new Date().getFullYear();
 
-      <div id="verify-box" class="hidden pt-4 border-t border-slate-800 space-y-3">
-        <h2 class="text-sm font-semibold text-indigo-300">Verify Your Email (6-Digit Code)</h2>
-        <p class="text-xs text-slate-400">Enter the code sent to <span id="verify-email-label" class="text-slate-200 font-medium"></span> to activate your 7-day free trial.</p>
-        <div class="flex gap-2">
-          <input id="verify-code" type="text" maxlength="6" placeholder="123456" class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-sm text-white tracking-widest focus:outline-none focus:border-indigo-500" />
-          <button id="verify-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">Verify</button>
-        </div>
-        <button id="resend-btn" type="button" class="text-xs text-indigo-400 hover:underline">Resend verification code</button>
-      </div>
-    </section>
-  </main>
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const verifyBox = document.getElementById('verify-box');
+        const verifyEmailLabel = document.getElementById('verify-email-label');
+        const authMessage = document.getElementById('auth-message');
+        let pendingEmail = '';
 
-  <footer class="border-t border-slate-800 bg-slate-900/70 mt-12">
-    <div class="max-w-6xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-      <p>&copy; <span id="footer-year">2026</span> PulseFlow. All rights reserved.</p>
-      <div class="flex flex-wrap items-center gap-5">
-        <a href="/accounts.html" class="hover:text-slate-200 transition">Accounts</a>
-        <a href="/privacypolicy.html" class="hover:text-slate-200 transition">Privacy Policy</a>
-        <a href="/terms.html" class="hover:text-slate-200 transition">Terms of Service</a>
-      </div>
-    </div>
-  </footer>
+        function showMessage(text, isError = false) {
+            authMessage.textContent = text;
+            authMessage.className = `text-sm rounded-xl px-4 py-3 border ${isError
+                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                }`;
+            authMessage.classList.remove('hidden');
+        }
 
-  <script>
-    document.getElementById('footer-year').textContent = new Date().getFullYear();
+        function authHeaders() {
+            const token = localStorage.getItem('pf_token');
+            return token ? { Authorization: `Bearer ${token}` } : {};
+        }
 
-    const tabLogin = document.getElementById('tab-login');
-    const tabRegister = document.getElementById('tab-register');
-    const loginForm = document.getElementById('login-form');
-    const registerForm = document.getElementById('register-form');
-    const verifyBox = document.getElementById('verify-box');
-    const verifyEmailLabel = document.getElementById('verify-email-label');
-    const authMessage = document.getElementById('auth-message');
-    let pendingEmail = '';
+        async function checkLoginStatus() {
+            const res = await fetch('/api/auth/verify', {
+                method: 'GET',
+                headers: authHeaders(),
+                credentials: 'include',
+            });
+            if (!res.ok) return { authenticated: false, user: null };
+            return await res.json();
+        }
 
-    function showMessage(text, isError = false) {
-      authMessage.textContent = text;
-      authMessage.className = `text-sm rounded-xl px-4 py-3 border ${
-        isError
-          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
-          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-      }`;
-      authMessage.classList.remove('hidden');
-    }
+        function setTab(mode) {
+            const isLogin = mode === 'login';
+            tabLogin.className = `py-2 rounded-lg text-sm font-semibold transition ${isLogin ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
+            tabRegister.className = `py-2 rounded-lg text-sm font-semibold transition ${!isLogin ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
+            loginForm.classList.toggle('hidden', !isLogin);
+            registerForm.classList.toggle('hidden', isLogin);
+            authMessage.classList.add('hidden');
+        }
 
-    function authHeaders() {
-      const token = localStorage.getItem('pf_token');
-      return token ? { Authorization: `Bearer ${token}` } : {};
-    }
+        tabLogin.addEventListener('click', () => setTab('login'));
+        tabRegister.addEventListener('click', () => setTab('register'));
 
-    async function checkLoginStatus() {
-      const res = await fetch('/api/auth/verify', {
-        method: 'GET',
-        headers: authHeaders(),
-        credentials: 'include',
-      });
-      if (!res.ok) return { authenticated: false, user: null };
-      return await res.json();
-    }
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ email, password }),
+            });
+            const data = await res.json();
+            if (data.requiresVerification) {
+                pendingEmail = data.email || email;
+                verifyEmailLabel.textContent = pendingEmail;
+                verifyBox.classList.remove('hidden');
+                showMessage(data.error || 'Verify your email with the 6-digit code sent.', true);
+                return;
+            }
+            if (!res.ok) {
+                showMessage(data.error || 'Sign in failed.', true);
+                return;
+            }
+            if (data.token) localStorage.setItem('pf_token', data.token);
+            window.location.href = '/dashboard.html';
+        });
 
-    function setTab(mode) {
-      const isLogin = mode === 'login';
-      tabLogin.className = `py-2 rounded-lg text-sm font-semibold transition ${isLogin ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
-      tabRegister.className = `py-2 rounded-lg text-sm font-semibold transition ${!isLogin ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`;
-      loginForm.classList.toggle('hidden', !isLogin);
-      registerForm.classList.toggle('hidden', isLogin);
-      authMessage.classList.add('hidden');
-    }
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const email = document.getElementById('reg-email').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ name, email, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showMessage(data.error || 'Registration failed.', true);
+                return;
+            }
+            pendingEmail = data.email || email;
+            verifyEmailLabel.textContent = pendingEmail;
+            verifyBox.classList.remove('hidden');
+            showMessage(data.message || 'Verification code sent.');
+        });
 
-    tabLogin.addEventListener('click', () => setTab('login'));
-    tabRegister.addEventListener('click', () => setTab('register'));
+        document.getElementById('verify-btn').addEventListener('click', async () => {
+            const code = document.getElementById('verify-code').value.trim();
+            const res = await fetch('/api/auth/verify-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ email: pendingEmail, code }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showMessage(data.error || 'Invalid code.', true);
+                return;
+            }
+            if (data.token) localStorage.setItem('pf_token', data.token);
+            window.location.href = '/dashboard.html';
+        });
 
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('login-email').value.trim();
-      const password = document.getElementById('login-password').value;
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (data.requiresVerification) {
-        pendingEmail = data.email || email;
-        verifyEmailLabel.textContent = pendingEmail;
-        verifyBox.classList.remove('hidden');
-        showMessage(data.error || 'Verify your email with the 6-digit code sent.', true);
-        return;
-      }
-      if (!res.ok) {
-        showMessage(data.error || 'Sign in failed.', true);
-        return;
-      }
-      if (data.token) localStorage.setItem('pf_token', data.token);
-      window.location.href = '/dashboard.html';
-    });
+        document.getElementById('resend-btn').addEventListener('click', async () => {
+            if (!pendingEmail) return;
+            const res = await fetch('/api/auth/resend-verification', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ email: pendingEmail }),
+            });
+            const data = await res.json();
+            showMessage(data.message || data.error || 'Code requested.', !res.ok);
+        });
 
-    registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('reg-name').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
-      const password = document.getElementById('reg-password').value;
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name, email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showMessage(data.error || 'Registration failed.', true);
-        return;
-      }
-      pendingEmail = data.email || email;
-      verifyEmailLabel.textContent = pendingEmail;
-      verifyBox.classList.remove('hidden');
-      showMessage(data.message || 'Verification code sent.');
-    });
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            localStorage.removeItem('pf_token');
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.reload();
+        });
 
-    document.getElementById('verify-btn').addEventListener('click', async () => {
-      const code = document.getElementById('verify-code').value.trim();
-      const res = await fetch('/api/auth/verify-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email: pendingEmail, code }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showMessage(data.error || 'Invalid code.', true);
-        return;
-      }
-      if (data.token) localStorage.setItem('pf_token', data.token);
-      window.location.href = '/dashboard.html';
-    });
-
-    document.getElementById('resend-btn').addEventListener('click', async () => {
-      if (!pendingEmail) return;
-      const res = await fetch('/api/auth/resend-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email: pendingEmail }),
-      });
-      const data = await res.json();
-      showMessage(data.message || data.error || 'Code requested.', !res.ok);
-    });
-
-    document.getElementById('logout-btn').addEventListener('click', async () => {
-      localStorage.removeItem('pf_token');
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      window.location.reload();
-    });
-
-    document.addEventListener('DOMContentLoaded', async () => {
-      const status = await checkLoginStatus();
-      if (status.authenticated && status.user) {
-        document.getElementById('header-user-label').textContent = status.user.name || 'User';
-        document.getElementById('session-text').textContent = `Signed in as ${status.user.email}`;
-        document.getElementById('session-banner').classList.remove('hidden');
-      }
-    });
-  </script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const status = await checkLoginStatus();
+            if (status.authenticated && status.user) {
+                document.getElementById('header-user-label').textContent = status.user.name || 'User';
+                document.getElementById('session-text').textContent = `Signed in as ${status.user.email}`;
+                document.getElementById('session-banner').classList.remove('hidden');
+            }
+        });
+    </script>
 </body>
+
 </html>
