@@ -78,7 +78,7 @@ export async function ensurePostsTable(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS posts (
     id TEXT PRIMARY KEY,
     user_id TEXT,
-    platform TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'linkedin',
     title TEXT,
     content TEXT NOT NULL,
     scheduled_date DATETIME,
@@ -86,9 +86,23 @@ export async function ensurePostsTable(db) {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`).run();
 
-  try {
-    await db.prepare('ALTER TABLE posts ADD COLUMN user_id TEXT').run();
-  } catch (_) {}
+  const migrations = [
+    'ALTER TABLE posts ADD COLUMN user_id TEXT',
+    "ALTER TABLE posts ADD COLUMN platform TEXT NOT NULL DEFAULT 'linkedin'",
+    'ALTER TABLE posts ADD COLUMN title TEXT',
+    "ALTER TABLE posts ADD COLUMN content TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE posts ADD COLUMN scheduled_date DATETIME',
+    "ALTER TABLE posts ADD COLUMN status TEXT DEFAULT 'queue'",
+    'ALTER TABLE posts ADD COLUMN created_at DATETIME',
+  ];
+
+  for (const sql of migrations) {
+    try {
+      await db.prepare(sql).run();
+    } catch (_) {
+      // Column already exists
+    }
+  }
 }
 
 export async function handlePosts(request, env, url) {
