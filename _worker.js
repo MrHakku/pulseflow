@@ -494,7 +494,7 @@ async function generateVideoMedia(env, promptText) {
 
   return {
     configured: false,
-    error: 'No external or AI video generator is configured (set EXTERNAL_VIDEO_API_URL or AI_VIDEO_MODEL). Generate an image or upload a video file instead.',
+    error: 'No external or AI video generator is configured (set EXTERNAL_VIDEO_API_URL or AI_VIDEO_MODEL).',
   };
 }
 
@@ -1105,7 +1105,7 @@ export default {
       if (postsRes) return postsRes;
     }
 
-    // 13. API: Media & Caption Generation (External Photo/Video + Workers AI Captions)
+    // 13. API: Media & Caption Generation
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
         const sub = await getSubscriptionForSession(request, env);
@@ -1139,7 +1139,11 @@ export default {
           }
           const vidRes = await generateVideoMedia(env, prompt);
           if (!vidRes.configured) {
-            return jsonResponse({ error: vidRes.error, supportsVideoAi: false }, 501);
+            return jsonResponse({
+              fallbackToCanvasVideo: true,
+              prompt,
+              message: vidRes.error,
+            });
           }
           return jsonResponse({
             videoDataUrl: vidRes.videoDataUrl,
