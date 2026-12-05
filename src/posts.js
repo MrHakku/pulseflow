@@ -79,6 +79,7 @@ export async function ensurePostsTable(db) {
     id TEXT PRIMARY KEY,
     user_id TEXT,
     platform TEXT NOT NULL DEFAULT 'linkedin',
+    platforms TEXT NOT NULL DEFAULT '["linkedin"]',
     title TEXT,
     content TEXT NOT NULL,
     scheduled_date DATETIME,
@@ -163,6 +164,16 @@ export async function handlePosts(request, env, url) {
       const rawPlatform = String(body.platform || 'linkedin').toLowerCase().trim();
       const platform = validPlatforms.includes(rawPlatform) ? rawPlatform : 'linkedin';
 
+      const selectedList = Array.isArray(body.target_accounts)
+        ? [...new Set(
+            body.target_accounts
+              .map((a) => String(a?.platform || '').toLowerCase().trim())
+              .filter((p) => validPlatforms.includes(p))
+          )]
+        : [];
+      const platformsList = selectedList.length > 0 ? selectedList : [platform];
+      const platformsJson = JSON.stringify(platformsList);
+
       const title = String(body.title || '').trim() || null;
       const scheduledDate = body.scheduled_date
         ? String(body.scheduled_date)
@@ -172,14 +183,15 @@ export async function handlePosts(request, env, url) {
       const userId = sessionUser?.id || null;
 
       await env.DB.prepare(
-        `INSERT INTO posts (id, user_id, platform, title, content, scheduled_date, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, userId, platform, title, content, scheduledDate, status).run();
+        `INSERT INTO posts (id, user_id, platform, platforms, title, content, scheduled_date, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, userId, platform, platformsJson, title, content, scheduledDate, status).run();
 
       return jsonRes(
         {
           id,
           platform,
+          platforms: platformsList,
           title,
           content,
           scheduled_date: scheduledDate,
