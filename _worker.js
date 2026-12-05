@@ -12,7 +12,7 @@ const DEFAULT_AI_TEXT_MODELS = [
 
 const DEFAULT_AI_IMAGE_MODELS = [
   '@cf/black-forest-labs/flux-1-schnell',
-  '@cf/stabilityai/stable-diffusion-xl-base-1.0',
+  '@cf/black-forest-labs/flux-2-klein-4b',
 ];
 
 const DEFAULT_AI_VISION_MODELS = [
@@ -263,26 +263,57 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
-function extractImageBytesAndMime(aiResult, fallbackMime = 'image/png') {
+function extractImageBytesAndMime(aiResult, fallbackMime = 'image/jpeg') {
   if (aiResult instanceof ArrayBuffer) {
-    return { bytes: new Uint8Array(aiResult), mimeType: fallbackMime };
+    return { bytes: new Uint8Array(aiResult), mimeType: 'image/png' };
   }
   if (ArrayBuffer.isView(aiResult)) {
     return {
       bytes: new Uint8Array(aiResult.buffer, aiResult.byteOffset, aiResult.byteLength),
-      mimeType: fallbackMime,
+      mimeType: 'image/png',
     };
   }
-  if (aiResult && typeof aiResult === 'object' && typeof aiResult.image === 'string') {
-    const cleaned = aiResult.image.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
-    const binary = atob(cleaned);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
+  if (aiResult && typeof aiResult === 'object') {
+    const rawImg = aiResult.image || aiResult.result?.image;
+    if (typeof rawImg === 'string' && rawImg.length > 0) {
+      const cleaned = rawImg.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+      const binary = atob(cleaned);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return { bytes, mimeType: fallbackMime };
     }
-    return { bytes, mimeType: 'image/jpeg' };
   }
   return null;
+}
+
+function extractVideoDataUrl(aiResult) {
+  if (!aiResult) return '';
+  if (typeof aiResult === 'string') {
+    if (aiResult.startsWith('data:video/') || aiResult.startsWith('http')) {
+      return aiResult;
+    }
+    return `data:video/mp4;base64,${aiResult}`;
+  }
+  if (aiResult instanceof ArrayBuffer || ArrayBuffer.isView(aiResult)) {
+    const bytes =
+      aiResult instanceof ArrayBuffer
+        ? new Uint8Array(aiResult)
+        : new Uint8Array(aiResult.buffer, aiResult.byteOffset, aiResult.byteLength);
+    return `data:video/mp4;base64,${bytesToBase64(bytes)}`;
+  }
+  if (typeof aiResult === 'object') {
+    if (typeof aiResult.video_url === 'string') return aiResult.video_url;
+    if (typeof aiResult.url === 'string') return aiResult.url;
+    const rawVid = aiResult.video || aiResult.result?.video;
+    if (typeof rawVid === 'string' && rawVid.length > 0) {
+      return rawVid.startsWith('data:video/') || rawVid.startsWith('http')
+        ? rawVid
+        : `data:video/mp4;base64,${rawVid}`;
+    }
+  }
+  return '';
 }
 
 function extractAiText(aiResult) {
@@ -311,12 +342,11 @@ async function generateImageWithWorkersAi(env, promptText) {
   for (const model of candidates) {
     try {
       const input = model.includes('flux-1-schnell')
-        ? { prompt: promptText, num_steps: 4 }
-        : { prompt: promptText, num_steps: 20, width: 1024, height: 1024 };
+        ? { prompt: promptText, steps: 4, seed: Math.floor(Math.random() * 100000) }
+        : { prompt: promptText };
 
       const rawOutput = await env.AI.run(model, input);
-
-      const parsed = extractImageBytesAndMime(rawOutput, 'image/png');
+      const parsed = extractImageBytesAndMime(rawOutput, 'image/jpeg');
       if (parsed && parsed.bytes.length > 0) {
         const b64 = bytesToBase64(parsed.bytes);
         return {
@@ -331,6 +361,29 @@ async function generateImageWithWorkersAi(env, promptText) {
     }
   }
   throw new Error(errors.join(' | ') || 'Failed to generate image with Workers AI.');
+}
+
+async function generateVideoWithWorkersAi(env, promptText) {
+  if (!env.AI_VIDEO_MODEL || !String(env.AI_VIDEO_MODEL).trim()) {
+    return {
+      configured: false,
+      error: 'No AI video model is configured in env.AI_VIDEO_MODEL. Generate an AI image instead or upload a video file.',
+    };
+  }
+
+  const model = String(env.AI_VIDEO_MODEL).trim();
+  const rawOutput = await env.AI.run(model, { prompt: promptText });
+  const videoDataUrl = extractVideoDataUrl(rawOutput);
+
+  if (!videoDataUrl) {
+    throw new Error(`Model ${model} did not return a playable video URL or stream.`);
+  }
+
+  return {
+    configured: true,
+    model,
+    videoDataUrl,
+  };
 }
 
 async function generateCaptionWithWorkersAi(env, { promptText, platform, title, imageDataUrl, videoMeta }) {
@@ -866,21 +919,18 @@ export default {
         }
 
         if (type === 'video') {
-          if (!env.AI_VIDEO_MODEL) {
-            return jsonResponse(
-              {
-                error: 'No AI video model is configured in env.AI_VIDEO_MODEL. Generate an AI image instead or upload a video file.',
-                supportsVideoAi: false,
-              },
-              501
-            );
-          }
           const prompt = String(body.prompt || '').trim();
           if (!prompt) {
             return jsonResponse({ error: 'Please enter a prompt for video generation.' }, 400);
           }
-          const videoOut = await env.AI.run(String(env.AI_VIDEO_MODEL).trim(), { prompt });
-          return jsonResponse({ video: videoOut, model: env.AI_VIDEO_MODEL });
+          const vidRes = await generateVideoWithWorkersAi(env, prompt);
+          if (!vidRes.configured) {
+            return jsonResponse({ error: vidRes.error, supportsVideoAi: false }, 501);
+          }
+          return jsonResponse({
+            videoDataUrl: vidRes.videoDataUrl,
+            model: vidRes.model,
+          });
         }
 
         const promptText = String(body.prompt || '').trim();
@@ -1047,6 +1097,7 @@ export default {
         <head>
             <meta charset="UTF-8">
             <title>Authentication Successful - PulseFlow</title>
+            <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
             <script src="https://cdn.tailwindcss.com"></script>
         </head>
         <body class="bg-slate-950 text-slate-100 flex items-center justify-center h-screen m-0 font-sans">
