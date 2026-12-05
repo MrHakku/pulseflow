@@ -145,9 +145,15 @@ async function getSubscriptionForSession(request, env) {
 }
 
 async function sendVerificationEmail(env, toEmail, code) {
-  if (env.RESEND_API_KEY) {
-    const fromAddr = env.VERIFICATION_FROM_EMAIL || 'noreply@sangitshrestha.com.np';
-    await fetch('https://api.resend.com/emails', {
+  if (!env.RESEND_API_KEY) {
+    console.log(`[PulseFlow Verification] RESEND_API_KEY missing | Email: ${toEmail} | Code: ${code}`);
+    return { sent: false, error: 'missing-api-key' };
+  }
+
+  const fromAddr = env.VERIFICATION_FROM_EMAIL || 'PulseFlow <noreply@sangitshrestha.com.np>';
+
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -156,12 +162,33 @@ async function sendVerificationEmail(env, toEmail, code) {
       body: JSON.stringify({
         from: fromAddr,
         to: [toEmail],
-        subject: 'Verify your PulseFlow Netflix Subscription email',
-        text: `Your verification code is ${code}. It expires in 15 minutes. After verifying, you get a 1-week free trial followed by ${PLAN_NAME} at NPR ${PLAN_PRICE_NPR}/month.`,
+        subject: 'Verify your PulseFlow email address',
+        text: `Your PulseFlow verification code is ${code}. It expires in 15 minutes. After verifying, you get a 1-week free trial followed by ${PLAN_NAME} at NPR ${PLAN_PRICE_NPR}/month.`,
+        html: `
+          <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
+            <h2 style="margin:0 0 12px;">Verify your PulseFlow email</h2>
+            <p style="color:#475569;font-size:14px;">Enter this 6-digit verification code to activate your account:</p>
+            <div style="font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;background:#f1f5f9;border-radius:10px;display:inline-block;margin:12px 0;">
+              ${code}
+            </div>
+            <p style="color:#64748b;font-size:12px;">This code expires in 15 minutes. After verifying, you receive a 7-day free trial followed by ${PLAN_NAME} at NPR ${PLAN_PRICE_NPR}/month.</p>
+          </div>
+        `,
       }),
     });
-  } else {
-    console.log(`[PulseFlow Verification] Email: ${toEmail} | Code: ${code}`);
+
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error(`[PulseFlow Resend Error] HTTP ${res.status}: ${errText}`);
+      return { sent: false, status: res.status, error: errText };
+    }
+
+    const data = await res.json().catch(() => ({}));
+    console.log(`[PulseFlow Resend Sent] To: ${toEmail} | ID: ${data.id || 'ok'}`);
+    return { sent: true, id: data.id };
+  } catch (err) {
+    console.error(`[PulseFlow Resend Exception] ${err?.message || err}`);
+    return { sent: false, error: err?.message || 'network-error' };
   }
 }
 
@@ -479,14 +506,17 @@ export default {
           ) VALUES (?, ?, ?, ?, 0, ?, ?, 'trialing', ?)`
         ).bind(id, normalizedEmail, passwordHash, displayName, code, expiresAt, PLAN_PRICE_NPR).run();
 
-        ctx.waitUntil(sendVerificationEmail(env, normalizedEmail, code));
+        const emailResult = await sendVerificationEmail(env, normalizedEmail, code);
 
         return jsonResponse(
           {
             success: true,
             requiresVerification: true,
+            emailSent: emailResult.sent,
             email: normalizedEmail,
-            message: 'Account created. Check your email for the 6-digit verification code.',
+            message: emailResult.sent
+              ? 'Account created. Check your email for the 6-digit verification code.'
+              : 'Account created, but email delivery failed. Check Resend API key or sender domain configuration.',
           },
           201
         );
@@ -525,14 +555,17 @@ export default {
             'UPDATE users SET verification_code = ?, verification_expires_at = ? WHERE id = ?'
           ).bind(code, expiresAt, userRow.id).run();
 
-          ctx.waitUntil(sendVerificationEmail(env, userRow.email, code));
+          const emailResult = await sendVerificationEmail(env, userRow.email, code);
 
           return jsonResponse(
             {
               success: false,
               requiresVerification: true,
+              emailSent: emailResult.sent,
               email: userRow.email,
-              error: 'Please verify your email address before signing in. A 6-digit code has been sent.',
+              error: emailResult.sent
+                ? 'Please verify your email address before signing in. A 6-digit code has been sent.'
+                : 'Email verification required, but sending the verification email failed. Check Resend settings.',
             },
             403
           );
@@ -634,7 +667,16 @@ export default {
           'UPDATE users SET verification_code = ?, verification_expires_at = ? WHERE id = ?'
         ).bind(code, expiresAt, userRow.id).run();
 
-        ctx.waitUntil(sendVerificationEmail(env, userRow.email, code));
+        const emailResult = await sendVerificationEmail(env, userRow.email, code);
+        if (!emailResult.sent) {
+          return jsonResponse(
+            {
+              error: `Failed to send verification email (${emailResult.error || 'Resend error'}). Check RESEND_API_KEY and sender domain.`,
+            },
+            502
+          );
+        }
+
         return jsonResponse({ success: true, message: 'A new 6-digit verification code has been sent.' });
       } catch (err) {
         return jsonResponse({ error: err.message || 'Failed to resend code.' }, 500);
