@@ -307,7 +307,7 @@ async function generateImageWithWorkersAi(env, promptText) {
     ...DEFAULT_AI_IMAGE_MODELS,
   ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
-  let lastError = null;
+  const errors = [];
   for (const model of candidates) {
     try {
       const input = model.includes('flux-1-schnell')
@@ -325,12 +325,12 @@ async function generateImageWithWorkersAi(env, promptText) {
           imageDataUrl: `data:${parsed.mimeType};base64,${b64}`,
         };
       }
-      lastError = new Error(`Model ${model} returned empty image data.`);
+      errors.push(`${model}: returned empty image data`);
     } catch (err) {
-      lastError = new Error(`${model}: ${err?.message || 'Image generation failed'}`);
+      errors.push(`${model}: ${err?.message || 'Image generation failed'}`);
     }
   }
-  throw lastError || new Error('Failed to generate image with Workers AI.');
+  throw new Error(errors.join(' | ') || 'Failed to generate image with Workers AI.');
 }
 
 async function generateCaptionWithWorkersAi(env, { promptText, platform, title, imageDataUrl, videoMeta }) {
@@ -1237,6 +1237,7 @@ export default {
           <meta charset="UTF-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
           <title>Deletion Status - PulseFlow</title>
+          <link rel="icon" type="image/png" href="/PulseFlowNP.png" />
           <script src="https://cdn.tailwindcss.com"></script>
         </head>
         <body class="bg-slate-950 text-slate-100 flex items-center justify-center min-h-screen p-4 font-sans">
