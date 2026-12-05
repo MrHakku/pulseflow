@@ -1,57 +1,223 @@
-export async function onRequest(context) {
-  const { request, env } = context;
-  const url = new URL(request.url);
-  const path = url.pathname;
+function jsonRes(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
 
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-  };
-
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+function parseCookies(request) {
+  const header = request.headers.get('Cookie') || '';
+  const cookies = {};
+  for (const part of header.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k) cookies[k] = decodeURIComponent(v.join('='));
   }
+  return cookies;
+}
+
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(hashBuffer)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function getSessionUser(request, env) {
+  if (!env?.SESSION_SECRET) return null;
+
+  let token = '';
+  const authHeader = request.headers.get('Authorization') || '';
+  if (authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice(7).trim();
+  } else {
+    const cookies = parseCookies(request);
+    if (cookies.pf_session) token = cookies.pf_session;
+  }
+
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expectedSig = await sha256Hex(`${payload}:${env.SESSION_SECRET}`);
+  if (sig !== expectedSig) return null;
 
   try {
-    // GET /api/posts - Fetch all posts from D1 database
-    if (path.endsWith('/api/posts') || path.endsWith('/api/posts/')) {
-      if (request.method === 'GET') {
-        const { results } = await env.DB.prepare("SELECT * FROM posts ORDER BY scheduled_date DESC").all();
-        return Response.json(results, { headers: corsHeaders });
-      }
-
-      // POST /api/posts - Create a new scheduled post or draft
-      if (request.method === 'POST') {
-        const body = await request.json();
-        const id = 'post_' + Date.now();
-        await env.DB.prepare(
-          "INSERT INTO posts (id, brand_id, content, platforms, status, scheduled_date, media_url) VALUES (?, ?, ?, ?, ?, ?, ?)"
-        ).bind(
-          id, 
-          body.brand_id || 1, 
-          body.content, 
-          JSON.stringify(body.platforms || []), 
-          body.status || 'queue', 
-          body.scheduled_date || new Date().toISOString(), 
-          body.media_url || ""
-        ).run();
-        
-        return Response.json({ success: true, id }, { headers: corsHeaders });
-      }
-    }
-
-    // DELETE /api/posts/:id - Remove post
-    if (path.includes('/api/posts/')) {
-      const id = path.split('/').pop();
-      if (request.method === 'DELETE') {
-        await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(id).run();
-        return Response.json({ success: true }, { headers: corsHeaders });
-      }
-    }
-
-    return new Response("Not Found", { status: 404, headers: corsHeaders });
-  } catch (err) {
-    return Response.json({ error: err.message }, { status: 500, headers: corsHeaders });
+    const parsed = JSON.parse(atob(payload));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
   }
+}
+
+async function hasActivePlanOrTrial(db, userId) {
+  if (!userId) return true; // Allows unauthenticated local/test calls if session isn't attached
+  const row = await db.prepare(
+    'SELECT subscription_status, trial_ends_at, current_period_end FROM users WHERE id = ?'
+  ).bind(userId).first();
+
+  if (!row) return true;
+
+  const now = Date.now();
+  const trialEndsMs = row.trial_ends_at ? new Date(row.trial_ends_at).getTime() : 0;
+  const periodEndMs = row.current_period_end ? new Date(row.current_period_end).getTime() : 0;
+
+  let status = row.subscription_status || 'trialing';
+  if (status === 'active' && periodEndMs && now > periodEndMs) {
+    status = 'expired';
+  } else if (status === 'trialing' && trialEndsMs && now > trialEndsMs) {
+    status = 'expired';
+  }
+
+  return status === 'active' || status === 'trialing';
+}
+
+export async function ensurePostsTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS posts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    platform TEXT NOT NULL,
+    title TEXT,
+    content TEXT NOT NULL,
+    scheduled_date DATETIME,
+    status TEXT DEFAULT 'queue',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+
+  // Safely add user_id column if upgrading an older posts table
+  try {
+    await db.prepare('ALTER TABLE posts ADD COLUMN user_id TEXT').run();
+  } catch (_) {
+    // Column already exists
+  }
+}
+
+export async function handlePosts(request, env, url) {
+  await ensurePostsTable(env.DB);
+
+  const parts = url.pathname.split('/').filter(Boolean); // ['api', 'posts', ':id?']
+  const postId = parts[2] || null;
+  const sessionUser = await getSessionUser(request, env);
+
+  // GET /api/posts
+  if (request.method === 'GET' && !postId) {
+    const { results } = sessionUser?.id
+      ? await env.DB.prepare(
+          `SELECT id, platform, title, content, scheduled_date, status, created_at
+           FROM posts
+           WHERE user_id = ? OR user_id IS NULL
+           ORDER BY created_at DESC`
+        ).bind(sessionUser.id).all()
+      : await env.DB.prepare(
+          `SELECT id, platform, title, content, scheduled_date, status, created_at
+           FROM posts
+           ORDER BY created_at DESC`
+        ).all();
+
+    return jsonRes(results ?? []);
+  }
+
+  // POST /api/posts
+  if (request.method === 'POST' && !postId) {
+    const allowed = await hasActivePlanOrTrial(env.DB, sessionUser?.id);
+    if (!allowed) {
+      return jsonRes(
+        {
+          error:
+            'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to schedule new posts.',
+        },
+        402
+      );
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonRes({ error: 'Invalid JSON request body.' }, 400);
+    }
+
+    const content = (body.content || '').trim();
+    if (!content) {
+      return jsonRes({ error: 'Post content is required.' }, 400);
+    }
+
+    const validPlatforms = ['linkedin', 'youtube', 'meta'];
+    const rawPlatform = String(body.platform || 'linkedin').toLowerCase().trim();
+    const platform = validPlatforms.includes(rawPlatform) ? rawPlatform : 'linkedin';
+
+    const title = (body.title || '').trim() || null;
+    const scheduledDate = body.scheduled_date || new Date().toISOString();
+    const status = body.status === 'published' ? 'published' : 'queue';
+    const id = crypto.randomUUID();
+    const userId = sessionUser?.id || null;
+
+    await env.DB.prepare(
+      `INSERT INTO posts (id, user_id, platform, title, content, scheduled_date, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).bind(id, userId, platform, title, content, scheduledDate, status).run();
+
+    return jsonRes(
+      {
+        id,
+        platform,
+        title,
+        content,
+        scheduled_date: scheduledDate,
+        status,
+      },
+      201
+    );
+  }
+
+  // PATCH /api/posts/:id
+  if ((request.method === 'PATCH' || request.method === 'PUT') && postId) {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonRes({ error: 'Invalid JSON request body.' }, 400);
+    }
+
+    const existing = await env.DB.prepare(
+      'SELECT id, title, content, scheduled_date, status FROM posts WHERE id = ?'
+    ).bind(postId).first();
+
+    if (!existing) {
+      return jsonRes({ error: 'Post not found.' }, 404);
+    }
+
+    const nextTitle = body.title !== undefined ? (String(body.title).trim() || null) : existing.title;
+    const nextContent = body.content !== undefined ? String(body.content).trim() : existing.content;
+    const nextDate = body.scheduled_date !== undefined ? body.scheduled_date : existing.scheduled_date;
+    const nextStatus = body.status !== undefined ? body.status : existing.status;
+
+    if (!nextContent) {
+      return jsonRes({ error: 'Post content cannot be empty.' }, 400);
+    }
+
+    await env.DB.prepare(
+      `UPDATE posts
+       SET title = ?, content = ?, scheduled_date = ?, status = ?
+       WHERE id = ?`
+    ).bind(nextTitle, nextContent, nextDate, nextStatus, postId).run();
+
+    return jsonRes({
+      id: postId,
+      title: nextTitle,
+      content: nextContent,
+      scheduled_date: nextDate,
+      status: nextStatus,
+    });
+  }
+
+  // DELETE /api/posts/:id
+  if (request.method === 'DELETE' && postId) {
+    await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
+    return jsonRes({ success: true, id: postId });
+  }
+
+  return jsonRes({ error: 'Method not allowed on /api/posts' }, 405);
 }
