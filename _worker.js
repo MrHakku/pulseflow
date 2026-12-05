@@ -4,6 +4,10 @@ import { ensureMetaPagesTable, syncMetaPagesAndInstagram, publishPostToMeta } fr
 const PLAN_NAME = 'PulseFlow Monthly';
 const PLAN_PRICE_NPR = 300;
 const TRIAL_DAYS = 7;
+const DEFAULT_AI_TEXT_MODELS = [
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/google/gemma-4-26b-a4b-it',
+];
 
 async function sha256Hex(text) {
   const data = new TextEncoder().encode(text);
@@ -185,6 +189,90 @@ async function parseAndVerifyMetaSignedRequest(signedRequest, appSecret) {
   if (!valid) return null;
 
   return JSON.parse(new TextDecoder().decode(payloadBytes));
+}
+
+async function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) {
+  if (!signatureHeader || !appSecret || !signatureHeader.startsWith('sha256=')) {
+    return false;
+  }
+
+  const hexSig = signatureHeader.slice('sha256='.length).trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hexSig)) {
+    return false;
+  }
+
+  const sigBytes = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    sigBytes[i] = parseInt(hexSig.slice(i * 2, i * 2 + 2), 16);
+  }
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(appSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+
+  return await crypto.subtle.verify(
+    'HMAC',
+    key,
+    sigBytes,
+    new TextEncoder().encode(rawBody)
+  );
+}
+
+function extractAiText(aiResult) {
+  if (!aiResult) return '';
+  if (typeof aiResult === 'string') return aiResult.trim();
+  if (typeof aiResult.response === 'string' && aiResult.response.trim()) {
+    return aiResult.response.trim();
+  }
+  if (typeof aiResult.result?.response === 'string' && aiResult.result.response.trim()) {
+    return aiResult.result.response.trim();
+  }
+  const choiceContent = aiResult.choices?.[0]?.message?.content;
+  if (typeof choiceContent === 'string' && choiceContent.trim()) {
+    return choiceContent.trim();
+  }
+  return '';
+}
+
+async function generateCaptionWithWorkersAi(env, promptText) {
+  const candidates = [
+    ...(env.AI_TEXT_MODEL ? [String(env.AI_TEXT_MODEL).trim()] : []),
+    ...DEFAULT_AI_TEXT_MODELS,
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
+  let lastError = null;
+
+  for (const model of candidates) {
+    try {
+      const aiResult = await env.AI.run(model, {
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a helpful social media copywriter. Return only the requested post caption without extra commentary.',
+          },
+          {
+            role: 'user',
+            content: promptText,
+          },
+        ],
+        max_tokens: 256,
+      });
+
+      const caption = extractAiText(aiResult);
+      if (caption) {
+        return { caption, model };
+      }
+      lastError = new Error(`Model ${model} returned an empty response.`);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error('Failed to generate caption with Workers AI.');
 }
 
 async function ensureDeletionTable(db) {
@@ -612,7 +700,7 @@ export default {
         const sub = await getSubscriptionForSession(request, env);
         if (sub && !sub.has_access) {
           return jsonResponse(
-            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to schedule posts.' },
+            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /accounts.html to schedule posts.' },
             402
           );
         }
@@ -627,19 +715,23 @@ export default {
         const sub = await getSubscriptionForSession(request, env);
         if (sub && !sub.has_access) {
           return jsonResponse(
-            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to use AI generation.' },
+            { error: 'Your 1-week free trial has ended. Subscribe for NPR 300/month on /accounts.html to use AI generation.' },
             402
           );
         }
 
+        if (!env.AI) {
+          return jsonResponse({ error: 'Workers AI binding (env.AI) is not configured.' }, 500);
+        }
+
         const { prompt, type } = await request.json();
-        if (!prompt) {
+        if (!prompt || !String(prompt).trim()) {
           return jsonResponse({ error: 'Prompt is required.' }, 400);
         }
 
         if (type === 'image') {
           const response = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
-            prompt,
+            prompt: String(prompt).trim(),
             num_steps: 20,
             width: 1024,
             height: 1024,
@@ -647,12 +739,10 @@ export default {
           return new Response(response, { headers: { 'Content-Type': 'image/png' } });
         }
 
-        const response = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-          messages: [{ role: 'user', content: prompt }],
-        });
-        return jsonResponse(response);
+        const { caption, model } = await generateCaptionWithWorkersAi(env, String(prompt).trim());
+        return jsonResponse({ response: caption, model });
       } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
+        return jsonResponse({ error: err.message || 'AI caption generation failed.' }, 500);
       }
     }
 
@@ -821,7 +911,61 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 15. Meta Deauthorize Callback (POST)
+    // 15. Meta Webhook Verification (GET) & Event Notifications (POST)
+    if (path === '/api/meta/webhook') {
+      if (request.method === 'GET') {
+        const mode = url.searchParams.get('hub.mode');
+        const token = url.searchParams.get('hub.verify_token');
+        const challenge = url.searchParams.get('hub.challenge');
+
+        if (!env.META_WEBHOOK_VERIFY_TOKEN) {
+          return new Response('META_WEBHOOK_VERIFY_TOKEN is not configured', { status: 500 });
+        }
+
+        if (mode === 'subscribe' && token === env.META_WEBHOOK_VERIFY_TOKEN && challenge) {
+          return new Response(challenge, {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
+        }
+
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      if (request.method === 'POST') {
+        if (!env.META_APP_SECRET) {
+          return jsonResponse({ error: 'META_APP_SECRET is missing in Cloudflare secrets.' }, 500);
+        }
+
+        const rawBody = await request.text();
+        const sigHeader = request.headers.get('X-Hub-Signature-256') || '';
+        const isValid = await verifyMetaWebhookSignature(rawBody, sigHeader, env.META_APP_SECRET);
+
+        if (!isValid) {
+          return jsonResponse({ error: 'Invalid webhook signature.' }, 401);
+        }
+
+        let payload = null;
+        try {
+          payload = JSON.parse(rawBody);
+        } catch {
+          return jsonResponse({ error: 'Invalid JSON payload.' }, 400);
+        }
+
+        ctx.waitUntil((async () => {
+          console.log('[PulseFlow Meta Webhook]', JSON.stringify(payload));
+        })());
+
+        return new Response('EVENT_RECEIVED', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    // 16. Meta Deauthorize Callback (POST)
     if (path === '/api/meta/deauthorize' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -861,7 +1005,7 @@ export default {
       }
     }
 
-    // 16. Meta Data Deletion Callback (POST)
+    // 17. Meta Data Deletion Callback (POST)
     if (path === '/api/meta/data-deletion' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -917,7 +1061,7 @@ export default {
       }
     }
 
-    // 17. Public Deletion Status Check Page (GET)
+    // 18. Public Deletion Status Check Page (GET)
     if (path === '/deletion-status' && request.method === 'GET') {
       await ensureTables(env.DB);
       const code = (url.searchParams.get('code') || '').trim();
@@ -952,20 +1096,20 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 18. Always return JSON 404 for unknown /api/* routes
+    // 19. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
-    // 19. Static Assets & Clean Routes
+    // 20. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
-        '/account': '/account.html',
-        '/policy': '/policy.html',
-        '/privacypolicy': '/policy.html',
+        '/account': '/accounts.html',
+        '/accounts': '/accounts.html',
+        '/policy': '/privacypolicy.html',
+        '/privacypolicy': '/privacypolicy.html',
         '/terms': '/terms.html',
-        '/data-deletion': '/data-deletion.html',
       };
       const targetPath = cleanRoutes[path] || path;
       const assetRequest = new Request(new URL(targetPath, request.url), request);
