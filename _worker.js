@@ -11,8 +11,8 @@ const DEFAULT_AI_TEXT_MODELS = [
 ];
 
 const DEFAULT_AI_IMAGE_MODELS = [
-  '@cf/black-forest-labs/flux-2-klein-4b',
-  '@cf/bytedance/sdxl-lightning',
+  '@cf/black-forest-labs/flux-1-schnell',
+  '@cf/stabilityai/stable-diffusion-xl-base-1.0',
 ];
 
 const DEFAULT_AI_VISION_MODELS = [
@@ -310,12 +310,11 @@ async function generateImageWithWorkersAi(env, promptText) {
   let lastError = null;
   for (const model of candidates) {
     try {
-      const rawOutput = await env.AI.run(model, {
-        prompt: promptText,
-        num_steps: model.includes('lightning') ? 4 : 20,
-        width: 1024,
-        height: 1024,
-      });
+      const input = model.includes('flux-1-schnell')
+        ? { prompt: promptText, num_steps: 4 }
+        : { prompt: promptText, num_steps: 20, width: 1024, height: 1024 };
+
+      const rawOutput = await env.AI.run(model, input);
 
       const parsed = extractImageBytesAndMime(rawOutput, 'image/png');
       if (parsed && parsed.bytes.length > 0) {
@@ -328,7 +327,7 @@ async function generateImageWithWorkersAi(env, promptText) {
       }
       lastError = new Error(`Model ${model} returned empty image data.`);
     } catch (err) {
-      lastError = err;
+      lastError = new Error(`${model}: ${err?.message || 'Image generation failed'}`);
     }
   }
   throw lastError || new Error('Failed to generate image with Workers AI.');
