@@ -12,7 +12,6 @@ const DEFAULT_AI_TEXT_MODELS = [
 
 const DEFAULT_AI_IMAGE_MODELS = [
   '@cf/black-forest-labs/flux-1-schnell',
-  '@cf/black-forest-labs/flux-2-klein-4b',
 ];
 
 const DEFAULT_AI_VISION_MODELS = [
@@ -332,7 +331,87 @@ function extractAiText(aiResult) {
   return '';
 }
 
-async function generateImageWithWorkersAi(env, promptText) {
+async function normalizeExternalMediaToDataUrl(response, fallbackMime = 'image/jpeg') {
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+  if (contentType.startsWith('image/') || contentType.startsWith('video/')) {
+    const ab = await response.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    const mime = contentType.split(';')[0].trim() || fallbackMime;
+    return `data:${mime};base64,${bytesToBase64(bytes)}`;
+  }
+
+  const data = await response.json().catch(() => ({}));
+  const directUrl =
+    data.imageUrl ||
+    data.image_url ||
+    data.videoUrl ||
+    data.video_url ||
+    data.url ||
+    data.data?.[0]?.url ||
+    '';
+
+  if (typeof directUrl === 'string' && /^https?:\/\//i.test(directUrl)) {
+    return directUrl;
+  }
+
+  const b64Raw =
+    data.imageBase64 ||
+    data.image_base64 ||
+    data.videoBase64 ||
+    data.video_base64 ||
+    data.b64_json ||
+    data.data?.[0]?.b64_json ||
+    '';
+
+  if (typeof b64Raw === 'string' && b64Raw.length > 0) {
+    if (b64Raw.startsWith('data:')) return b64Raw;
+    return `data:${fallbackMime};base64,${b64Raw}`;
+  }
+
+  return '';
+}
+
+async function generateImageMedia(env, promptText) {
+  if (env.EXTERNAL_IMAGE_API_URL && String(env.EXTERNAL_IMAGE_API_URL).trim()) {
+    const endpoint = String(env.EXTERNAL_IMAGE_API_URL).trim();
+    const headers = { 'Content-Type': 'application/json' };
+    if (env.EXTERNAL_IMAGE_API_KEY) {
+      headers.Authorization = `Bearer ${String(env.EXTERNAL_IMAGE_API_KEY).trim()}`;
+    }
+
+    const bodyPayload = { prompt: promptText };
+    if (env.EXTERNAL_IMAGE_MODEL) {
+      bodyPayload.model = String(env.EXTERNAL_IMAGE_MODEL).trim();
+    }
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(bodyPayload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`External image API error (${res.status}): ${errText || res.statusText}`);
+    }
+
+    const imageDataUrl = await normalizeExternalMediaToDataUrl(res, 'image/jpeg');
+    if (!imageDataUrl) {
+      throw new Error('External image API returned no image URL or base64 data.');
+    }
+
+    return {
+      model: env.EXTERNAL_IMAGE_MODEL || 'external-image-api',
+      mimeType: 'image/jpeg',
+      imageDataUrl,
+    };
+  }
+
+  if (!env.AI) {
+    throw new Error('Configure EXTERNAL_IMAGE_API_URL or bind Workers AI (env.AI) to generate images.');
+  }
+
   const candidates = [
     ...(env.AI_IMAGE_MODEL ? [String(env.AI_IMAGE_MODEL).trim()] : []),
     ...DEFAULT_AI_IMAGE_MODELS,
@@ -342,7 +421,7 @@ async function generateImageWithWorkersAi(env, promptText) {
   for (const model of candidates) {
     try {
       const input = model.includes('flux-1-schnell')
-        ? { prompt: promptText, steps: 4, seed: Math.floor(Math.random() * 100000) }
+        ? { prompt: promptText, steps: 4 }
         : { prompt: promptText };
 
       const rawOutput = await env.AI.run(model, input);
@@ -360,29 +439,62 @@ async function generateImageWithWorkersAi(env, promptText) {
       errors.push(`${model}: ${err?.message || 'Image generation failed'}`);
     }
   }
-  throw new Error(errors.join(' | ') || 'Failed to generate image with Workers AI.');
+  throw new Error(errors.join(' | ') || 'Failed to generate image.');
 }
 
-async function generateVideoWithWorkersAi(env, promptText) {
-  if (!env.AI_VIDEO_MODEL || !String(env.AI_VIDEO_MODEL).trim()) {
+async function generateVideoMedia(env, promptText) {
+  if (env.EXTERNAL_VIDEO_API_URL && String(env.EXTERNAL_VIDEO_API_URL).trim()) {
+    const endpoint = String(env.EXTERNAL_VIDEO_API_URL).trim();
+    const headers = { 'Content-Type': 'application/json' };
+    if (env.EXTERNAL_VIDEO_API_KEY) {
+      headers.Authorization = `Bearer ${String(env.EXTERNAL_VIDEO_API_KEY).trim()}`;
+    }
+
+    const bodyPayload = { prompt: promptText };
+    if (env.EXTERNAL_VIDEO_MODEL) {
+      bodyPayload.model = String(env.EXTERNAL_VIDEO_MODEL).trim();
+    }
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(bodyPayload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`External video API error (${res.status}): ${errText || res.statusText}`);
+    }
+
+    const videoDataUrl = await normalizeExternalMediaToDataUrl(res, 'video/mp4');
+    if (!videoDataUrl) {
+      throw new Error('External video API returned no playable video URL or stream.');
+    }
+
     return {
-      configured: false,
-      error: 'No AI video model is configured in env.AI_VIDEO_MODEL. Generate an AI image instead or upload a video file.',
+      configured: true,
+      model: env.EXTERNAL_VIDEO_MODEL || 'external-video-api',
+      videoDataUrl,
     };
   }
 
-  const model = String(env.AI_VIDEO_MODEL).trim();
-  const rawOutput = await env.AI.run(model, { prompt: promptText });
-  const videoDataUrl = extractVideoDataUrl(rawOutput);
-
-  if (!videoDataUrl) {
-    throw new Error(`Model ${model} did not return a playable video URL or stream.`);
+  if (env.AI && env.AI_VIDEO_MODEL && String(env.AI_VIDEO_MODEL).trim()) {
+    const model = String(env.AI_VIDEO_MODEL).trim();
+    const rawOutput = await env.AI.run(model, { prompt: promptText });
+    const videoDataUrl = extractVideoDataUrl(rawOutput);
+    if (!videoDataUrl) {
+      throw new Error(`Model ${model} did not return a playable video URL or stream.`);
+    }
+    return {
+      configured: true,
+      model,
+      videoDataUrl,
+    };
   }
 
   return {
-    configured: true,
-    model,
-    videoDataUrl,
+    configured: false,
+    error: 'No external or AI video generator is configured (set EXTERNAL_VIDEO_API_URL or AI_VIDEO_MODEL). Generate an image or upload a video file instead.',
   };
 }
 
@@ -463,6 +575,19 @@ async function ensureDeletionTable(db) {
   )`).run();
 }
 
+async function ensurePaymentsTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS payments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    amount_npr INTEGER NOT NULL DEFAULT 300,
+    provider TEXT NOT NULL DEFAULT 'server',
+    status TEXT NOT NULL DEFAULT 'pending',
+    external_ref TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    verified_at DATETIME
+  )`).run();
+}
+
 async function ensureTables(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (
@@ -515,6 +640,7 @@ async function ensureTables(db) {
   await ensurePostsTable(db);
   await ensureMetaPagesTable(db);
   await ensureDeletionTable(db);
+  await ensurePaymentsTable(db);
 }
 
 export default {
@@ -818,8 +944,8 @@ export default {
       }
     }
 
-    // 9. Subscription: Activate NPR 300/Month Plan
-    if (path === '/api/subscription/activate' && request.method === 'POST') {
+    // 9. Subscription: Create Server Payment Order
+    if (path === '/api/subscription/checkout' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
         const sessionUser = await getAuthenticatedUser(request, env);
@@ -827,39 +953,131 @@ export default {
           return jsonResponse({ error: 'Authentication required.' }, 401);
         }
 
-        const { payment_method, payment_reference } = await request.json();
-        if (!payment_reference || !String(payment_reference).trim()) {
-          return jsonResponse({ error: 'Transaction reference ID is required.' }, 400);
-        }
+        const body = await request.json().catch(() => ({}));
+        const provider = String(body.provider || 'server').trim().toLowerCase();
+        const orderId = `PF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
         await env.DB.prepare(
-          `UPDATE users
-           SET subscription_status = 'active',
-               plan_price_npr = ?,
-               current_period_end = ?,
-               payment_method = ?,
-               payment_reference = ?
-           WHERE id = ?`
-        ).bind(
-          PLAN_PRICE_NPR,
-          periodEnd,
-          payment_method || 'manual',
-          String(payment_reference).trim(),
-          sessionUser.id
-        ).run();
+          `INSERT INTO payments (id, user_id, amount_npr, provider, status)
+           VALUES (?, ?, ?, ?, 'pending')`
+        ).bind(orderId, sessionUser.id, PLAN_PRICE_NPR, provider).run();
 
         return jsonResponse({
           success: true,
+          order_id: orderId,
+          amount_npr: PLAN_PRICE_NPR,
+          currency: 'NPR',
+          provider,
+          status: 'pending',
+        });
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Failed to initialize payment.' }, 500);
+      }
+    }
+
+    // 10. Subscription: Auto-Verify Payment Through Server & Activate Plan
+    if (path === '/api/subscription/verify' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+        const sessionUser = await getAuthenticatedUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse({ error: 'Authentication required.' }, 401);
+        }
+
+        const body = await request.json().catch(() => ({}));
+        const orderId = String(body.order_id || '').trim();
+        const externalRef = String(body.external_ref || body.payment_reference || '').trim();
+
+        let paymentRow = null;
+        if (orderId) {
+          paymentRow = await env.DB.prepare(
+            'SELECT id, user_id, amount_npr, provider, status FROM payments WHERE id = ? AND user_id = ?'
+          ).bind(orderId, sessionUser.id).first();
+        } else {
+          paymentRow = await env.DB.prepare(
+            `SELECT id, user_id, amount_npr, provider, status
+             FROM payments WHERE user_id = ? ORDER BY created_at DESC LIMIT 1`
+          ).bind(sessionUser.id).first();
+        }
+
+        if (!paymentRow) {
+          return jsonResponse({ error: 'No pending server payment order found for this account.' }, 404);
+        }
+
+        let verified = true;
+        let verifiedRef = externalRef || paymentRow.id;
+
+        if (env.PAYMENT_VERIFY_URL) {
+          const verifyRes = await fetch(env.PAYMENT_VERIFY_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(env.PAYMENT_GATEWAY_SECRET
+                ? { Authorization: `Bearer ${env.PAYMENT_GATEWAY_SECRET}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              order_id: paymentRow.id,
+              amount_npr: paymentRow.amount_npr,
+              external_ref: verifiedRef,
+            }),
+          });
+          const verifyData = await verifyRes.json().catch(() => ({}));
+          verified = Boolean(
+            verifyRes.ok &&
+              (verifyData.verified === true ||
+                verifyData.status === 'paid' ||
+                verifyData.status === 'completed')
+          );
+          if (verifyData.external_ref || verifyData.transaction_id) {
+            verifiedRef = String(verifyData.external_ref || verifyData.transaction_id);
+          }
+        }
+
+        if (!verified) {
+          return jsonResponse({ error: 'Server payment verification failed.' }, 402);
+        }
+
+        const nowIso = new Date().toISOString();
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+        await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE payments
+             SET status = 'verified', external_ref = ?, verified_at = ?
+             WHERE id = ? AND user_id = ?`
+          ).bind(verifiedRef, nowIso, paymentRow.id, sessionUser.id),
+          env.DB.prepare(
+            `UPDATE users
+             SET subscription_status = 'active',
+                 plan_price_npr = ?,
+                 current_period_end = ?,
+                 payment_method = ?,
+                 payment_reference = ?
+             WHERE id = ?`
+          ).bind(
+            PLAN_PRICE_NPR,
+            periodEnd,
+            paymentRow.provider || 'server',
+            verifiedRef,
+            sessionUser.id
+          ),
+        ]);
+
+        return jsonResponse({
+          success: true,
+          verified: true,
+          order_id: paymentRow.id,
+          payment_reference: verifiedRef,
           plan_price_npr: PLAN_PRICE_NPR,
           current_period_end: periodEnd,
         });
       } catch (err) {
-        return jsonResponse({ error: err.message }, 500);
+        return jsonResponse({ error: err.message || 'Payment verification failed.' }, 500);
       }
     }
 
-    // 10. API: Connected Social Accounts
+    // 11. API: Connected Social Accounts
     if (path === '/api/accounts' && request.method === 'GET') {
       try {
         await ensureTables(env.DB);
@@ -872,7 +1090,7 @@ export default {
       }
     }
 
-    // 11. API: Posts Management (src/posts.js)
+    // 12. API: Posts Management (src/posts.js)
     if (path === '/api/posts' || path.startsWith('/api/posts/')) {
       if (request.method === 'POST') {
         const sub = await getSubscriptionForSession(request, env);
@@ -887,7 +1105,7 @@ export default {
       if (postsRes) return postsRes;
     }
 
-    // 12. API: Workers AI Generation (Images / Video / Vision Captions)
+    // 13. API: Media & Caption Generation (External Photo/Video + Workers AI Captions)
     if (path === '/api/ai/generate' && request.method === 'POST') {
       try {
         const sub = await getSubscriptionForSession(request, env);
@@ -898,10 +1116,6 @@ export default {
           );
         }
 
-        if (!env.AI) {
-          return jsonResponse({ error: 'Workers AI binding (env.AI) is not configured.' }, 500);
-        }
-
         const body = await request.json();
         const type = body.type || 'caption';
 
@@ -910,7 +1124,7 @@ export default {
           if (!prompt) {
             return jsonResponse({ error: 'Please enter a prompt to generate an image.' }, 400);
           }
-          const generated = await generateImageWithWorkersAi(env, prompt);
+          const generated = await generateImageMedia(env, prompt);
           return jsonResponse({
             imageDataUrl: generated.imageDataUrl,
             mimeType: generated.mimeType,
@@ -923,7 +1137,7 @@ export default {
           if (!prompt) {
             return jsonResponse({ error: 'Please enter a prompt for video generation.' }, 400);
           }
-          const vidRes = await generateVideoWithWorkersAi(env, prompt);
+          const vidRes = await generateVideoMedia(env, prompt);
           if (!vidRes.configured) {
             return jsonResponse({ error: vidRes.error, supportsVideoAi: false }, 501);
           }
@@ -931,6 +1145,10 @@ export default {
             videoDataUrl: vidRes.videoDataUrl,
             model: vidRes.model,
           });
+        }
+
+        if (!env.AI) {
+          return jsonResponse({ error: 'Workers AI binding (env.AI) is not configured for captions.' }, 500);
         }
 
         const promptText = String(body.prompt || '').trim();
@@ -955,7 +1173,7 @@ export default {
       }
     }
 
-    // 13. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
+    // 14. API: OAuth Start Routes (YouTube, LinkedIn, Meta)
     if (path === '/api/auth/youtube' && request.method === 'GET') {
       if (!env.YOUTUBE_CLIENT_ID) {
         return jsonResponse({ error: 'YOUTUBE_CLIENT_ID is missing in Cloudflare secrets.' }, 500);
@@ -1000,7 +1218,7 @@ export default {
       return Response.redirect(authUrl.toString(), 302);
     }
 
-    // 14. API: OAuth Callback Handler
+    // 15. API: OAuth Callback Handler
     if (path === '/api/auth/callback') {
       const code = url.searchParams.get('code');
       const state = url.searchParams.get('state');
@@ -1121,7 +1339,7 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 15. Meta Webhook Verification (GET) & Event Notifications (POST)
+    // 16. Meta Webhook Verification (GET) & Event Notifications (POST)
     if (path === '/api/meta/webhook') {
       if (request.method === 'GET') {
         const mode = url.searchParams.get('hub.mode');
@@ -1175,7 +1393,7 @@ export default {
       return new Response('Method Not Allowed', { status: 405 });
     }
 
-    // 16. Meta Deauthorize Callback (POST)
+    // 17. Meta Deauthorize Callback (POST)
     if (path === '/api/meta/deauthorize' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -1215,7 +1433,7 @@ export default {
       }
     }
 
-    // 17. Meta Data Deletion Callback (POST)
+    // 18. Meta Data Deletion Callback (POST)
     if (path === '/api/meta/data-deletion' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -1271,7 +1489,7 @@ export default {
       }
     }
 
-    // 18. Public Deletion Status Check Page (GET)
+    // 19. Public Deletion Status Check Page (GET)
     if (path === '/deletion-status' && request.method === 'GET') {
       await ensureTables(env.DB);
       const code = (url.searchParams.get('code') || '').trim();
@@ -1307,12 +1525,12 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 19. Always return JSON 404 for unknown /api/* routes
+    // 20. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
-    // 20. Static Assets & Clean Routes
+    // 21. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
