@@ -1,4 +1,5 @@
 import { handlePosts, ensurePostsTable } from './src/posts.js';
+import { syncMetaPagesAndInstagram, publishPostToMeta } from './src/meta.js';
 
 const PLAN_NAME = 'PulseFlow Monthly';
 const PLAN_PRICE_NPR = 300;
