@@ -1,5 +1,5 @@
 import { handlePosts, ensurePostsTable } from './src/posts.js';
-import { syncMetaPagesAndInstagram, publishPostToMeta } from './src/meta.js';
+import { ensureMetaPagesTable, syncMetaPagesAndInstagram, publishPostToMeta } from './src/meta.js';
 
 const PLAN_NAME = 'PulseFlow Monthly';
 const PLAN_PRICE_NPR = 300;
@@ -149,6 +149,54 @@ async function sendVerificationEmail(env, toEmail, code) {
   }
 }
 
+function base64UrlToBytes(str) {
+  const normalized = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function parseAndVerifyMetaSignedRequest(signedRequest, appSecret) {
+  if (!signedRequest || !appSecret || !signedRequest.includes('.')) {
+    return null;
+  }
+  const [encodedSig, encodedPayload] = signedRequest.split('.', 2);
+  const sigBytes = base64UrlToBytes(encodedSig);
+  const payloadBytes = base64UrlToBytes(encodedPayload);
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(appSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+
+  const valid = await crypto.subtle.verify(
+    'HMAC',
+    key,
+    sigBytes,
+    new TextEncoder().encode(encodedPayload)
+  );
+  if (!valid) return null;
+
+  return JSON.parse(new TextDecoder().decode(payloadBytes));
+}
+
+async function ensureDeletionTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS data_deletion_requests (
+    confirmation_code TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    provider_user_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'completed',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
 async function ensureTables(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS users (
@@ -199,6 +247,8 @@ async function ensureTables(db) {
   }
 
   await ensurePostsTable(db);
+  await ensureMetaPagesTable(db);
+  await ensureDeletionTable(db);
 }
 
 export default {
@@ -712,6 +762,8 @@ export default {
                  access_token = excluded.access_token,
                  connected_at = CURRENT_TIMESTAMP`
             ).bind('meta', meData.name || 'Meta Account', meData.id || 'meta-connected', tokenData.access_token).run();
+
+            await syncMetaPagesAndInstagram(env.DB, tokenData.access_token);
           }
         }
       } catch (err) {
@@ -747,12 +799,103 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 15. Always return JSON 404 for unknown /api/* routes
+    // 15. Meta Data Deletion Callback (POST)
+    if (path === '/api/meta/data-deletion' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+
+        if (!env.META_APP_SECRET) {
+          return jsonResponse({ error: 'META_APP_SECRET is missing in Cloudflare secrets.' }, 500);
+        }
+
+        const contentType = request.headers.get('Content-Type') || '';
+        let signedRequest = '';
+
+        if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
+          const formData = await request.formData();
+          signedRequest = String(formData.get('signed_request') || '');
+        } else {
+          const body = await request.json().catch(() => ({}));
+          signedRequest = String(body.signed_request || '');
+        }
+
+        const data = await parseAndVerifyMetaSignedRequest(signedRequest, env.META_APP_SECRET);
+        if (!data || !data.user_id) {
+          return jsonResponse({ error: 'Invalid or unverified signed_request.' }, 400);
+        }
+
+        const metaUserId = String(data.user_id);
+
+        await env.DB.prepare(
+          "DELETE FROM accounts WHERE platform = 'meta' AND account_id = ?"
+        ).bind(metaUserId).run();
+
+        try {
+          await env.DB.prepare(
+            'DELETE FROM meta_targets WHERE page_id = ? OR ig_user_id = ?'
+          ).bind(metaUserId, metaUserId).run();
+        } catch (_) {
+          // Ignore if meta_targets table is absent
+        }
+
+        const confirmationCode = `PF-DEL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+        await env.DB.prepare(
+          `INSERT INTO data_deletion_requests (confirmation_code, provider, provider_user_id, status)
+           VALUES (?, 'meta', ?, 'completed')`
+        ).bind(confirmationCode, metaUserId).run();
+
+        const statusUrl = `${url.origin}/deletion-status?code=${encodeURIComponent(confirmationCode)}`;
+
+        return jsonResponse({
+          url: statusUrl,
+          confirmation_code: confirmationCode,
+        });
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Data deletion failed.' }, 500);
+      }
+    }
+
+    // 16. Public Deletion Status Check Page (GET)
+    if (path === '/deletion-status' && request.method === 'GET') {
+      await ensureTables(env.DB);
+      const code = (url.searchParams.get('code') || '').trim();
+      const record = code
+        ? await env.DB.prepare(
+            'SELECT confirmation_code, provider, status, created_at FROM data_deletion_requests WHERE confirmation_code = ?'
+          ).bind(code).first()
+        : null;
+
+      return new Response(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <title>Deletion Status - PulseFlow</title>
+          <script src="https://cdn.tailwindcss.com"></script>
+        </head>
+        <body class="bg-slate-950 text-slate-100 flex items-center justify-center min-h-screen p-4 font-sans">
+          <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+            <h1 class="text-xl font-bold">Data Deletion Status</h1>
+            ${
+              record
+                ? `<p class="text-sm text-emerald-400">Status: <strong>${record.status}</strong></p>
+                   <p class="text-xs text-slate-400">Confirmation Code: <code>${record.confirmation_code}</code></p>
+                   <p class="text-xs text-slate-400">Processed at: ${record.created_at}</p>`
+                : `<p class="text-sm text-slate-300">No deletion record found for that code. If you need assistance, contact <a href="mailto:admin@sangitshrestha.com.np" class="text-indigo-400 underline">admin@sangitshrestha.com.np</a>.</p>`
+            }
+          </div>
+        </body>
+        </html>
+      `, { headers: { 'Content-Type': 'text/html' } });
+    }
+
+    // 17. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
-    // 16. Static Assets & Clean Routes
+    // 18. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
@@ -760,6 +903,7 @@ export default {
         '/policy': '/policy.html',
         '/privacypolicy': '/policy.html',
         '/terms': '/terms.html',
+        '/data-deletion': '/data-deletion.html',
       };
       const targetPath = cleanRoutes[path] || path;
       const assetRequest = new Request(new URL(targetPath, request.url), request);
@@ -780,11 +924,14 @@ export default {
         await ensureTables(env.DB);
         const nowIso = new Date().toISOString();
         const { results } = await env.DB.prepare(
-          "SELECT id, scheduled_date FROM posts WHERE status = 'queue'"
+          "SELECT id, platform, title, content, scheduled_date, status FROM posts WHERE status = 'queue'"
         ).all();
 
         for (const post of results || []) {
           if (post.scheduled_date && new Date(post.scheduled_date).toISOString() <= nowIso) {
+            if (post.platform === 'meta') {
+              await publishPostToMeta(env.DB, post);
+            }
             await env.DB.prepare(
               "UPDATE posts SET status = 'published' WHERE id = ?"
             ).bind(post.id).run();
