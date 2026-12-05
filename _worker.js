@@ -799,7 +799,47 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 15. Meta Data Deletion Callback (POST)
+    // 15. Meta Deauthorize Callback (POST)
+    if (path === '/api/meta/deauthorize' && request.method === 'POST') {
+      try {
+        await ensureTables(env.DB);
+
+        if (!env.META_APP_SECRET) {
+          return jsonResponse({ error: 'META_APP_SECRET is missing in Cloudflare secrets.' }, 500);
+        }
+
+        const contentType = request.headers.get('Content-Type') || '';
+        let signedRequest = '';
+
+        if (contentType.includes('application/x-www-form-urlencoded') || contentType.includes('multipart/form-data')) {
+          const formData = await request.formData();
+          signedRequest = String(formData.get('signed_request') || '');
+        } else {
+          const body = await request.json().catch(() => ({}));
+          signedRequest = String(body.signed_request || '');
+        }
+
+        const data = await parseAndVerifyMetaSignedRequest(signedRequest, env.META_APP_SECRET);
+        if (!data || !data.user_id) {
+          return jsonResponse({ error: 'Invalid or unverified signed_request.' }, 400);
+        }
+
+        const metaUserId = String(data.user_id);
+
+        await env.DB.prepare(
+          "DELETE FROM accounts WHERE platform = 'meta' AND account_id = ?"
+        ).bind(metaUserId).run();
+
+        return jsonResponse({
+          status: 'deauthorized',
+          user_id: metaUserId,
+        });
+      } catch (err) {
+        return jsonResponse({ error: err.message || 'Deauthorization failed.' }, 500);
+      }
+    }
+
+    // 16. Meta Data Deletion Callback (POST)
     if (path === '/api/meta/data-deletion' && request.method === 'POST') {
       try {
         await ensureTables(env.DB);
@@ -855,7 +895,7 @@ export default {
       }
     }
 
-    // 16. Public Deletion Status Check Page (GET)
+    // 17. Public Deletion Status Check Page (GET)
     if (path === '/deletion-status' && request.method === 'GET') {
       await ensureTables(env.DB);
       const code = (url.searchParams.get('code') || '').trim();
@@ -890,12 +930,12 @@ export default {
       `, { headers: { 'Content-Type': 'text/html' } });
     }
 
-    // 17. Always return JSON 404 for unknown /api/* routes
+    // 18. Always return JSON 404 for unknown /api/* routes
     if (path.startsWith('/api/')) {
       return jsonResponse({ error: `API route not found: ${path}` }, 404);
     }
 
-    // 18. Static Assets & Clean Routes
+    // 19. Static Assets & Clean Routes
     try {
       const cleanRoutes = {
         '/dashboard': '/dashboard.html',
