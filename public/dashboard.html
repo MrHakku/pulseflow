@@ -39,7 +39,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-bold text-white">Post Scheduler</h1>
-            <p class="text-xs text-slate-400">Select linked accounts, attach or generate media, write titles &amp; captions, and schedule posts.</p>
+            <p class="text-xs text-slate-400">Select linked accounts, attach media files, write titles &amp; captions, and schedule posts.</p>
           </div>
 
           <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs font-semibold">
@@ -190,88 +190,6 @@
       });
     }
 
-    async function createAnimatedVideoFromPrompt(promptText) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 720;
-      canvas.height = 480;
-      const ctx = canvas.getContext('2d');
-
-      const stream = canvas.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : 'video/webm';
-      const recorder = new MediaRecorder(stream, { mimeType });
-      const chunks = [];
-
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-
-      const donePromise = new Promise((resolve) => {
-        recorder.onstop = () => {
-          const blob = new Blob(chunks, { type: 'video/webm' });
-          resolve(URL.createObjectURL(blob));
-        };
-      });
-
-      recorder.start();
-      const durationMs = 3000;
-      const startTime = performance.now();
-
-      await new Promise((resolve) => {
-        function drawFrame(now) {
-          const elapsed = now - startTime;
-          const progress = Math.min(1, elapsed / durationMs);
-
-          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-          grad.addColorStop(0, '#0f172a');
-          grad.addColorStop(0.5 + 0.3 * Math.sin(progress * Math.PI), '#312e81');
-          grad.addColorStop(1, '#020617');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-          const pulse = 18 + Math.sin(progress * Math.PI * 2) * 6;
-          ctx.strokeStyle = 'rgba(129, 140, 248, 0.45)';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
-
-          ctx.fillStyle = '#a5b4fc';
-          ctx.font = 'bold 20px sans-serif';
-          ctx.fillText('PULSEFLOW VIDEO CLIP', 68, 96);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 30px sans-serif';
-          const words = promptText.split(/\s+/);
-          let line = '';
-          let y = 175;
-          for (const word of words) {
-            const test = line ? `${line} ${word}` : word;
-            if (ctx.measureText(test).width > canvas.width - 136) {
-              ctx.fillText(line, 68, y);
-              line = word;
-              y += 42;
-            } else {
-              line = test;
-            }
-          }
-          if (line) ctx.fillText(line, 68, y);
-
-          ctx.fillStyle = '#6366f1';
-          ctx.fillRect(68, canvas.height - 84, (canvas.width - 136) * progress, pulse * 0.45);
-
-          if (elapsed < durationMs) {
-            requestAnimationFrame(drawFrame);
-          } else {
-            recorder.stop();
-            resolve();
-          }
-        }
-        requestAnimationFrame(drawFrame);
-      });
-
-      return await donePromise;
-    }
-
     function pad2(n) {
       return String(n).padStart(2, '0');
     }
@@ -280,8 +198,19 @@
       return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}T${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}`;
     }
 
+    function formatDisplayDateTime(dateObj) {
+      return dateObj.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
     function setupCalendarPopup(card) {
       const dateInput = card.querySelector('.post-date');
+      const displayInput = card.querySelector('.schedule-display-input');
       const openCalBtn = card.querySelector('.open-calendar-btn');
       const popup = card.querySelector('.calendar-popup');
       const monthLabel = card.querySelector('.cal-month-label');
@@ -299,6 +228,15 @@
       let viewMonth = baseDate.getMonth();
       let selectedDay = baseDate.getDate();
       timeInput.value = `${pad2(baseDate.getHours())}:${pad2(baseDate.getMinutes())}`;
+
+      function syncDisplay() {
+        if (!dateInput.value) {
+          displayInput.value = '';
+          return;
+        }
+        const d = new Date(dateInput.value);
+        displayInput.value = Number.isNaN(d.getTime()) ? '' : formatDisplayDateTime(d);
+      }
 
       function syncFromInput() {
         if (!dateInput.value) return;
@@ -346,30 +284,31 @@
         });
       }
 
+      function openPopup() {
+        syncFromInput();
+        renderCalendar();
+        popup.classList.remove('hidden');
+      }
+
       function applySelection() {
         const [hh = '09', mm = '00'] = (timeInput.value || '09:00').split(':');
         const chosen = new Date(viewYear, viewMonth, selectedDay, Number(hh), Number(mm), 0, 0);
         dateInput.value = toLocalInputValue(chosen);
+        syncDisplay();
         popup.classList.add('hidden');
       }
 
+      displayInput.addEventListener('click', openPopup);
+      displayInput.addEventListener('focus', openPopup);
       openCalBtn.addEventListener('click', () => {
-        syncFromInput();
-        renderCalendar();
-        popup.classList.toggle('hidden');
-      });
-
-      dateInput.addEventListener('click', () => {
-        if (typeof dateInput.showPicker === 'function') {
-          try {
-            dateInput.showPicker();
-          } catch (_) {
-            syncFromInput();
-            renderCalendar();
-            popup.classList.remove('hidden');
-          }
+        if (popup.classList.contains('hidden')) {
+          openPopup();
+        } else {
+          popup.classList.add('hidden');
         }
       });
+
+      dateInput.addEventListener('change', syncDisplay);
 
       prevBtn.addEventListener('click', () => {
         viewMonth -= 1;
@@ -408,6 +347,7 @@
           }
           dateInput.value = toLocalInputValue(target);
           syncFromInput();
+          syncDisplay();
           renderCalendar();
           popup.classList.add('hidden');
         });
@@ -415,6 +355,12 @@
 
       applyBtn.addEventListener('click', applySelection);
       closeBtn.addEventListener('click', () => popup.classList.add('hidden'));
+
+      document.addEventListener('click', (e) => {
+        if (!popup.contains(e.target) && e.target !== displayInput && e.target !== openCalBtn && !openCalBtn.contains(e.target)) {
+          popup.classList.add('hidden');
+        }
+      });
     }
 
     function renderLinkedAccountSelectors(card) {
@@ -451,10 +397,6 @@
       const div = document.createElement('div');
       div.className = 'post-card bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 relative';
       div.dataset.cardId = id;
-      div.dataset.aiImageUrl = '';
-      div.dataset.aiImageName = '';
-      div.dataset.aiVideoUrl = '';
-      div.dataset.aiVideoName = '';
 
       div.innerHTML = `
         <div class="flex items-center justify-between">
@@ -481,11 +423,14 @@
           </div>
 
           <div class="relative">
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-medium text-slate-300">Schedule Time</label>
-              <button type="button" class="open-calendar-btn text-xs font-semibold text-indigo-400 hover:underline">Calendar</button>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Schedule Time</label>
+            <div class="relative flex items-center">
+              <input type="text" readonly placeholder="Click to open calendar..." class="schedule-display-input w-full rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/70 pr-10 pl-3 py-2 text-sm text-white cursor-pointer focus:outline-none focus:border-indigo-500" />
+              <button type="button" aria-label="Open Calendar" class="open-calendar-btn absolute right-2.5 text-slate-400 hover:text-indigo-400 p-1">
+                📅
+              </button>
+              <input type="datetime-local" required class="post-date sr-only" />
             </div>
-            <input type="datetime-local" required class="post-date w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white" />
 
             <div class="calendar-popup hidden absolute right-0 mt-2 w-72 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-3.5 z-30 space-y-3">
               <div class="flex items-center justify-between">
@@ -527,31 +472,8 @@
         </div>
 
         <div class="space-y-2 rounded-xl bg-slate-900/70 border border-slate-800/90 p-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="block text-xs font-medium text-slate-300">Image or Video</label>
-            <button type="button" class="open-media-ai-btn text-xs font-semibold text-indigo-400 hover:underline">
-              Generate Image or Video with AI
-            </button>
-          </div>
-
+          <label class="block text-xs font-medium text-slate-300">Image or Video</label>
           <input type="file" multiple accept="image/*,video/*" class="post-files block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700" />
-
-          <div class="media-ai-panel hidden pt-2 border-t border-slate-800 space-y-2">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <select class="media-ai-type rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white">
-                <option value="image">Generate Image</option>
-                <option value="video">Generate Video</option>
-              </select>
-              <span class="text-slate-400">Enter prompt for AI media:</span>
-            </div>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input type="text" placeholder="Describe the image or video you want AI to create..." class="media-ai-prompt flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
-              <button type="button" class="run-media-ai-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shrink-0 transition">
-                Create Media
-              </button>
-            </div>
-          </div>
-
           <div class="media-preview-box hidden pt-2 space-y-2"></div>
         </div>
 
@@ -560,7 +482,7 @@
             <label class="block text-xs font-medium text-slate-300">Caption</label>
             <button type="button" class="ai-caption-btn text-xs font-semibold text-indigo-400 hover:underline">Generate with AI</button>
           </div>
-          <textarea rows="3" required placeholder="Write post content or click Generate with AI after selecting/generating media..." class="post-content w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white"></textarea>
+          <textarea rows="3" required placeholder="Write post content or click Generate with AI after attaching media..." class="post-content w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-sm text-white"></textarea>
         </div>
       `;
 
@@ -587,49 +509,18 @@
       });
 
       const fileInput = div.querySelector('.post-files');
-      const mediaAiPanel = div.querySelector('.media-ai-panel');
-      const openMediaAiBtn = div.querySelector('.open-media-ai-btn');
-      const runMediaAiBtn = div.querySelector('.run-media-ai-btn');
       const mediaPreviewBox = div.querySelector('.media-preview-box');
 
       function renderMediaPreviews() {
         const files = [...fileInput.files];
-        const hasAiImage = Boolean(div.dataset.aiImageUrl);
-        const hasAiVideo = Boolean(div.dataset.aiVideoUrl);
         mediaPreviewBox.innerHTML = '';
 
-        if (!files.length && !hasAiImage && !hasAiVideo) {
+        if (!files.length) {
           mediaPreviewBox.classList.add('hidden');
           return;
         }
 
         mediaPreviewBox.classList.remove('hidden');
-
-        if (hasAiImage) {
-          const wrap = document.createElement('div');
-          wrap.className = 'flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-lg p-2';
-          wrap.innerHTML = `
-            <img src="${div.dataset.aiImageUrl}" alt="AI Generated Media" class="h-20 w-20 object-cover rounded-md shrink-0 border border-slate-700" />
-            <div class="text-xs space-y-1">
-              <p class="font-semibold text-emerald-300">AI Generated Image</p>
-              <p class="text-slate-400">${div.dataset.aiImageName || 'ai-generated.jpg'}</p>
-            </div>
-          `;
-          mediaPreviewBox.appendChild(wrap);
-        }
-
-        if (hasAiVideo) {
-          const wrap = document.createElement('div');
-          wrap.className = 'flex items-start gap-3 bg-slate-950 border border-slate-800 rounded-lg p-2';
-          wrap.innerHTML = `
-            <video src="${div.dataset.aiVideoUrl}" controls class="h-20 w-28 object-cover rounded-md shrink-0 border border-slate-700"></video>
-            <div class="text-xs space-y-1">
-              <p class="font-semibold text-emerald-300">Generated Video</p>
-              <p class="text-slate-400">${div.dataset.aiVideoName || 'video-clip.webm'}</p>
-            </div>
-          `;
-          mediaPreviewBox.appendChild(wrap);
-        }
 
         for (const f of files) {
           const url = URL.createObjectURL(f);
@@ -658,92 +549,16 @@
         }
       }
 
-      fileInput.addEventListener('change', () => {
-        if (fileInput.files.length > 0) {
-          div.dataset.aiImageUrl = '';
-          div.dataset.aiImageName = '';
-          div.dataset.aiVideoUrl = '';
-          div.dataset.aiVideoName = '';
-        }
-        renderMediaPreviews();
-      });
-
-      openMediaAiBtn.addEventListener('click', () => {
-        mediaAiPanel.classList.toggle('hidden');
-        if (!mediaAiPanel.classList.contains('hidden')) {
-          div.querySelector('.media-ai-prompt').focus();
-        }
-      });
-
-      runMediaAiBtn.addEventListener('click', async () => {
-        const mediaType = div.querySelector('.media-ai-type').value;
-        const promptInput = div.querySelector('.media-ai-prompt');
-        const prompt = promptInput.value.trim();
-
-        if (!prompt) {
-          showFeedback('Please type a prompt for AI media generation.', true);
-          promptInput.focus();
-          return;
-        }
-
-        runMediaAiBtn.disabled = true;
-        runMediaAiBtn.textContent = 'Generating...';
-
-        try {
-          const res = await fetch('/api/ai/generate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...authHeaders() },
-            credentials: 'include',
-            body: JSON.stringify({ type: mediaType, prompt }),
-          });
-          const data = await res.json().catch(() => ({}));
-
-          if (!res.ok) {
-            showFeedback(data.error || 'AI media generation failed.', true);
-            return;
-          }
-
-          if (data.imageDataUrl) {
-            fileInput.value = '';
-            div.dataset.aiVideoUrl = '';
-            div.dataset.aiVideoName = '';
-            div.dataset.aiImageUrl = data.imageDataUrl;
-            div.dataset.aiImageName = `ai-${Date.now()}.jpg`;
-            renderMediaPreviews();
-            showFeedback(`AI image generated (${data.model || 'External/AI'}) and attached to post.`);
-          } else if (data.videoDataUrl) {
-            fileInput.value = '';
-            div.dataset.aiImageUrl = '';
-            div.dataset.aiImageName = '';
-            div.dataset.aiVideoUrl = data.videoDataUrl;
-            div.dataset.aiVideoName = `ai-video-${Date.now()}.mp4`;
-            renderMediaPreviews();
-            showFeedback(`AI video generated (${data.model || 'External/AI'}) and attached to post.`);
-          } else if (data.fallbackToCanvasVideo) {
-            fileInput.value = '';
-            div.dataset.aiImageUrl = '';
-            div.dataset.aiImageName = '';
-            const generatedVideoUrl = await createAnimatedVideoFromPrompt(prompt);
-            div.dataset.aiVideoUrl = generatedVideoUrl;
-            div.dataset.aiVideoName = `clip-${Date.now()}.webm`;
-            renderMediaPreviews();
-            showFeedback('Generated a video clip preview (no external video API key needed).');
-          }
-        } finally {
-          runMediaAiBtn.disabled = false;
-          runMediaAiBtn.textContent = 'Create Media';
-        }
-      });
+      fileInput.addEventListener('change', renderMediaPreviews);
 
       div.querySelector('.ai-title-btn').addEventListener('click', async () => {
         const titleBtn = div.querySelector('.ai-title-btn');
         const currentTitle = div.querySelector('.post-title').value.trim();
         const captionText = div.querySelector('.post-content').value.trim();
         const platform = div.querySelector('.post-platform').value;
-        const mediaPrompt = div.querySelector('.media-ai-prompt').value.trim();
         const files = [...fileInput.files];
 
-        let imageDataUrl = div.dataset.aiImageUrl || '';
+        let imageDataUrl = '';
         let videoMeta = null;
 
         const uploadedImage = files.find((f) => f.type.startsWith('image/'));
@@ -755,14 +570,11 @@
           videoMeta = { name: uploadedVideo.name, type: uploadedVideo.type, size: uploadedVideo.size };
           const frame = await captureVideoFrameDataUrl(uploadedVideo);
           if (frame) imageDataUrl = frame;
-        } else if (div.dataset.aiVideoUrl) {
-          videoMeta = { name: div.dataset.aiVideoName || 'video-clip.webm', type: 'video/webm' };
         }
 
         const promptText =
           `Write a short, catchy ${platform} post title (max 8 words, no quotes or hashtags) based on:\n` +
           `${currentTitle ? `Draft Title: ${currentTitle}\n` : ''}` +
-          `${mediaPrompt ? `Media Prompt: ${mediaPrompt}\n` : ''}` +
           `${captionText ? `Caption: ${captionText}` : ''}`;
 
         titleBtn.disabled = true;
@@ -805,10 +617,9 @@
         const captionBtn = div.querySelector('.ai-caption-btn');
         const title = div.querySelector('.post-title').value.trim();
         const platform = div.querySelector('.post-platform').value;
-        const mediaPrompt = div.querySelector('.media-ai-prompt').value.trim();
         const files = [...fileInput.files];
 
-        let imageDataUrl = div.dataset.aiImageUrl || '';
+        let imageDataUrl = '';
         let videoMeta = null;
 
         const uploadedImage = files.find((f) => f.type.startsWith('image/'));
@@ -820,15 +631,11 @@
           videoMeta = { name: uploadedVideo.name, type: uploadedVideo.type, size: uploadedVideo.size };
           const frame = await captureVideoFrameDataUrl(uploadedVideo);
           if (frame) imageDataUrl = frame;
-        } else if (div.dataset.aiVideoUrl) {
-          videoMeta = { name: div.dataset.aiVideoName || 'video-clip.webm', type: 'video/webm' };
         }
 
-        const promptText =
-          mediaPrompt ||
-          (imageDataUrl
-            ? 'Write an engaging social media caption that matches this image/visual.'
-            : `Write a short ${platform} post caption about: ${title || 'social media post'}`);
+        const promptText = imageDataUrl
+          ? 'Write an engaging social media caption that matches this image/visual.'
+          : `Write a short ${platform} post caption about: ${title || 'social media post'}`;
 
         captionBtn.disabled = true;
         captionBtn.textContent = 'Generating...';
@@ -922,24 +729,15 @@
       let created = 0;
 
       for (const card of cards) {
+        const scheduledDateVal = card.querySelector('.post-date').value;
+        if (!scheduledDateVal) {
+          showFeedback('Please select a Schedule Time from the calendar pop-up.', true);
+          card.querySelector('.schedule-display-input').click();
+          return;
+        }
+
         const files = [...card.querySelector('.post-files').files];
         const attachments = [];
-
-        if (card.dataset.aiImageUrl) {
-          attachments.push({
-            name: card.dataset.aiImageName || 'ai-generated.jpg',
-            type: 'image/jpeg',
-            data: card.dataset.aiImageUrl,
-          });
-        }
-
-        if (card.dataset.aiVideoUrl) {
-          attachments.push({
-            name: card.dataset.aiVideoName || 'video-clip.webm',
-            type: 'video/webm',
-            data: card.dataset.aiVideoUrl,
-          });
-        }
 
         for (const file of files) {
           const dataUrl = await fileToDataUrl(file);
@@ -960,7 +758,7 @@
           target_accounts: selectedAccounts,
           title: card.querySelector('.post-title').value.trim(),
           content: card.querySelector('.post-content').value.trim(),
-          scheduled_date: card.querySelector('.post-date').value,
+          scheduled_date: scheduledDateVal,
           attachments,
           status: 'queue',
         };
