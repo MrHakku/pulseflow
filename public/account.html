@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PulseFlow — Account, Verification &amp; Billing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+    </script>
+    <style>
+        .glass-panel {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+    </style>
+</head>
+
+<body
+    class="min-h-screen bg-slate-100 dark:bg-[#070913] text-slate-900 dark:text-slate-100 transition-colors duration-300 relative overflow-x-hidden flex flex-col justify-between font-sans antialiased">
+
+    <!-- Ambient Glow Orbs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-indigo-500/20 dark:bg-indigo-600/20 blur-3xl">
+        </div>
+        <div
+            class="absolute top-1/2 -right-24 w-[28rem] h-[28rem] rounded-full bg-fuchsia-500/15 dark:bg-purple-600/20 blur-3xl">
+        </div>
+        <div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-cyan-400/15 dark:bg-sky-500/15 blur-3xl">
+        </div>
+    </div>
+
+    <!-- Top Frosted Navbar -->
+    <header
+        class="sticky top-0 z-30 glass-panel bg-white/70 dark:bg-[#0b0e1a]/70 border-b border-slate-200/80 dark:border-white/10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <a href="/dashboard.html" class="flex items-center gap-2.5">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/25">
+                        P
+                    </div>
+                    <span class="font-bold tracking-tight text-base">PulseFlow</span>
+                </a>
+                <span
+                    class="hidden sm:inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+                    Account &amp; Billing
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <a id="dashboard-link" href="/dashboard.html"
+                    class="rounded-xl px-3.5 py-1.5 text-xs font-medium bg-white/70 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 transition">
+                    Dashboard
+                </a>
+
+                <button id="theme-toggle" type="button"
+                    class="rounded-xl px-3 py-1.5 text-xs font-medium bg-white/70 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 transition cursor-pointer">
+                    <span id="theme-icon">☀️ Light</span>
+                </button>
+
+                <button id="logout-btn" type="button"
+                    class="rounded-xl px-3.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition cursor-pointer">
+                    Sign Out
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Account Content -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 my-auto">
+
+        <!-- Global Status Banner -->
+        <div id="global-alert" class="hidden rounded-2xl border px-4 py-3 text-xs"></div>
+
+        <!-- Account Overview Header Card -->
+        <section
+            class="glass-panel rounded-3xl bg-white/75 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 sm:p-8 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Account Profile</p>
+                <h1 id="account-name" class="text-xl sm:text-2xl font-bold mt-0.5">Loading account...</h1>
+                <p id="account-email" class="text-xs text-slate-600 dark:text-slate-400 mt-1">—</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="verified-badge"
+                    class="text-xs font-semibold px-3 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300">
+                    Checking status...
+                </span>
+                <span id="plan-badge"
+                    class="text-xs font-semibold px-3 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                    NPR 300 / mo
+                </span>
+            </div>
+        </section>
+
+        <!-- Two-Column Grid: Email Verification + Subscription -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left (5 Cols): Email Verification -->
+            <section
+                class="lg:col-span-5 glass-panel rounded-3xl bg-white/75 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 sm:p-7 shadow-xl flex flex-col justify-between space-y-5">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold">Email Verification</h2>
+                        <span
+                            class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20">
+                            Required for Login
+                        </span>
+                    </div>
+
+                    <p id="verify-description" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Enter the 6-digit verification code sent to your email address to activate your account and
+                        unlock your 1-week free trial.
+                    </p>
+
+                    <div id="verify-alert" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
+
+                    <!-- Verification Code Form -->
+                    <form id="verify-form" class="space-y-3.5">
+                        <div>
+                            <label for="verify-email"
+                                class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Registered
+                                Email</label>
+                            <input id="verify-email" type="email" required placeholder="you@example.com"
+                                class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition" />
+                        </div>
+
+                        <div>
+                            <label for="verify-code"
+                                class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">6-Digit
+                                Verification Code</label>
+                            <input id="verify-code" type="text" inputmode="numeric" maxlength="6" required
+                                placeholder="123456"
+                                class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-center tracking-[0.35em] font-mono text-base focus:outline-none focus:border-indigo-500 transition" />
+                        </div>
+
+                        <button id="verify-submit-btn" type="submit"
+                            class="w-full rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:brightness-110 text-white font-semibold text-xs py-2.5 px-4 shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+                            Verify Email Address
+                        </button>
+                    </form>
+                </div>
+
+                <div
+                    class="pt-4 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-xs">
+                    <span class="text-slate-500 dark:text-slate-400">Didn't receive a code?</span>
+                    <button id="resend-code-btn" type="button"
+                        class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                        Resend Code
+                    </button>
+                </div>
+            </section>
+
+            <!-- Right (7 Cols): 1-Week Free Trial & NPR 300/Month Subscription -->
+            <section
+                class="lg:col-span-7 glass-panel rounded-3xl bg-white/75 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 sm:p-7 shadow-xl space-y-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <span
+                            class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 mb-1.5">
+                            1-Week Free Trial Included
+                        </span>
+                        <h2 class="text-lg font-bold">PulseFlow Pro Creator Plan</h2>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                            Full multi-platform scheduling &amp; Workers AI studio access.
+                        </p>
+                    </div>
+
+                    <div class="text-right">
+                        <div class="text-2xl font-extrabold tracking-tight">
+                            NPR 300<span class="text-xs font-normal text-slate-500 dark:text-slate-400"> / month</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">NPR 0 for first 7 days</p>
+                    </div>
+                </div>
+
+                <!-- Current Trial / Subscription Status Box -->
+                <div
+                    class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-500 dark:text-slate-400">Subscription Status</span>
+                        <span id="sub-status-text"
+                            class="font-semibold text-indigo-600 dark:text-indigo-300">Checking...</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-500 dark:text-slate-400">Trial / Billing Period Ends</span>
+                        <span id="sub-expiry-text" class="font-medium">—</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden mt-2">
+                        <div id="trial-progress"
+                            class="h-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 rounded-full transition-all duration-500"
+                            style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- Plan Features -->
+                <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+                    <li class="flex items-center gap-2">
+                        <span class="text-emerald-500 font-bold">✓</span> 7-day free trial for new verified users
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-emerald-500 font-bold">✓</span> YouTube, LinkedIn &amp; Meta auto-scheduling
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-emerald-500 font-bold">✓</span> Unlimited Workers AI captions &amp; images
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-emerald-500 font-bold">✓</span> Cancel anytime before renewal
+                    </li>
+                </ul>
+
+                <div id="sub-alert" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
+
+                <!-- Payment / Activation Controls -->
+                <div class="pt-2 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="payment-method"
+                                class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Method
+                                (Nepal)</label>
+                            <select id="payment-method"
+                                class="w-full rounded-xl bg-white/80 dark:bg-[#111526] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-xs focus:outline-none focus:border-indigo-500 transition">
+                                <option value="esewa">eSewa Wallet (NPR 300)</option>
+                                <option value="khalti">Khalti Digital Wallet (NPR 300)</option>
+                                <option value="fonepay">Fonepay / ConnectIPS (NPR 300)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="payment-ref"
+                                class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Transaction
+                                Reference ID</label>
+                            <input id="payment-ref" type="text" placeholder="e.g., TXN-9841203"
+                                class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-xs placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition" />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button id="start-trial-btn" type="button"
+                            class="rounded-xl px-4 py-2.5 text-xs font-semibold bg-white/80 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.14] border border-slate-200/80 dark:border-white/15 transition cursor-pointer">
+                            Start 7-Day Free Trial
+                        </button>
+
+                        <button id="activate-sub-btn" type="button"
+                            class="flex-1 sm:flex-none rounded-xl px-5 py-2.5 text-xs font-semibold bg-gradient-to-r from-indigo-500 via-purple-500 to-fuchsia-600 hover:brightness-110 text-white shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+                            Activate Monthly Plan (NPR 300/mo)
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer
+        class="max-w-6xl w-full mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>&copy; 2026 PulseFlow</span>
+        <div class="flex items-center gap-4">
+            <a href="/policy.html" class="hover:text-slate-800 dark:hover:text-slate-300 transition">Privacy Policy</a>
+            <a href="/terms.html" class="hover:text-slate-800 dark:hover:text-slate-300 transition">Terms of Service</a>
+        </div>
+    </footer>
+
+    <script>
+        // Theme Switcher
+        const htmlEl = document.documentElement;
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+
+        function applyTheme(mode) {
+            if (mode === 'light') {
+                htmlEl.classList.remove('dark');
+                themeIcon.textContent = '🌙 Dark';
+            } else {
+                htmlEl.classList.add('dark');
+                themeIcon.textContent = '☀️ Light';
+            }
+            localStorage.setItem('pf_theme', mode);
+        }
+
+        applyTheme(localStorage.getItem('pf_theme') || 'dark');
+        themeToggle.addEventListener('click', () => {
+            applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+        });
+
+        function authHeaders() {
+            const token = localStorage.getItem('pf_token');
+            return token ? { Authorization: `Bearer ${token}` } : {};
+        }
+
+        function showBanner(el, msg, ok = true) {
+            el.textContent = msg;
+            el.className = ok
+                ? 'rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-600 dark:text-emerald-300'
+                : 'rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-300';
+        }
+
+        // Pre-fill email from query string (?email=...) when redirected from login
+        const params = new URLSearchParams(window.location.search);
+        const queryEmail = params.get('email');
+        if (queryEmail) {
+            document.getElementById('verify-email').value = queryEmail;
+            document.getElementById('account-email').textContent = queryEmail;
+            document.getElementById('account-name').textContent = 'Email Verification Required';
+            showBanner(
+                document.getElementById('global-alert'),
+                'Please verify your email address with the 6-digit code sent to your inbox before accessing the dashboard.',
+                false
+            );
+        }
+
+        async function loadAccountStatus() {
+            try {
+                const res = await fetch('/api/account/status', {
+                    credentials: 'include',
+                    headers: authHeaders(),
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.user) return;
+
+                const { user, subscription } = data;
+                document.getElementById('account-name').textContent = user.name || 'PulseFlow User';
+                document.getElementById('account-email').textContent = user.email;
+                document.getElementById('verify-email').value = user.email;
+
+                const verifiedBadge = document.getElementById('verified-badge');
+                if (user.email_verified) {
+                    verifiedBadge.textContent = '✓ Email Verified';
+                    verifiedBadge.className = 'text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300';
+                    document.getElementById('verify-description').textContent = 'Your email address is verified and active for login.';
+                } else {
+                    verifiedBadge.textContent = '⚠ Unverified Email';
+                    verifiedBadge.className = 'text-xs font-semibold px-3 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300';
+                }
+
+                if (subscription) {
+                    const statusText = document.getElementById('sub-status-text');
+                    const expiryText = document.getElementById('sub-expiry-text');
+                    const progressEl = document.getElementById('trial-progress');
+
+                    if (subscription.status === 'active') {
+                        statusText.textContent = 'Active • NPR 300 / month';
+                        statusText.className = 'font-semibold text-emerald-600 dark:text-emerald-400';
+                        expiryText.textContent = subscription.current_period_end
+                            ? new Date(subscription.current_period_end).toLocaleDateString()
+                            : 'Monthly Auto-Renew';
+                        progressEl.style.width = '100%';
+                    } else if (subscription.status === 'trialing') {
+                        const daysLeft = Math.max(0, subscription.days_remaining ?? 7);
+                        statusText.textContent = `Free Trial (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)`;
+                        expiryText.textContent = subscription.trial_ends_at
+                            ? new Date(subscription.trial_ends_at).toLocaleString()
+                            : '7 days from verification';
+                        progressEl.style.width = `${Math.min(100, Math.round((daysLeft / 7) * 100))}%`;
+                    } else {
+                        statusText.textContent = 'Trial Expired — Subscribe (NPR 300/mo)';
+                        statusText.className = 'font-semibold text-rose-600 dark:text-rose-400';
+                        expiryText.textContent = 'Expired';
+                        progressEl.style.width = '0%';
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to fetch account status:', err);
+            }
+        }
+
+        // Verify 6-Digit Email Code
+        document.getElementById('verify-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const alertEl = document.getElementById('verify-alert');
+            const btn = document.getElementById('verify-submit-btn');
+            const email = document.getElementById('verify-email').value.trim();
+            const code = document.getElementById('verify-code').value.trim();
+
+            if (!email || code.length !== 6) {
+                showBanner(alertEl, 'Enter your registered email and the 6-digit verification code.', false);
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Verifying...';
+
+            try {
+                const res = await fetch('/api/auth/verify-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ email, code }),
+                });
+                const data = await res.json();
+
+                if (!res.ok || !data.success) {
+                    showBanner(alertEl, data.error || 'Invalid or expired verification code.', false);
+                } else {
+                    if (data.token) localStorage.setItem('pf_token', data.token);
+                    showBanner(alertEl, 'Email verified! Your 1-week free trial is now active.', true);
+                    await loadAccountStatus();
+                }
+            } catch {
+                showBanner(alertEl, 'Network error while verifying email.', false);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Verify Email Address';
+            }
+        });
+
+        // Resend Verification Code
+        document.getElementById('resend-code-btn').addEventListener('click', async () => {
+            const alertEl = document.getElementById('verify-alert');
+            const email = document.getElementById('verify-email').value.trim();
+            if (!email) {
+                showBanner(alertEl, 'Enter your email address first to resend the code.', false);
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/auth/resend-verification', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showBanner(alertEl, data.error || 'Could not resend code.', false);
+                } else {
+                    showBanner(alertEl, data.message || 'A new 6-digit verification code has been sent.', true);
+                }
+            } catch {
+                showBanner(alertEl, 'Network error sending verification code.', false);
+            }
+        });
+
+        // Start 7-Day Free Trial
+        document.getElementById('start-trial-btn').addEventListener('click', async () => {
+            const alertEl = document.getElementById('sub-alert');
+            try {
+                const res = await fetch('/api/subscription/start-trial', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    credentials: 'include',
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showBanner(alertEl, data.error || 'Unable to start free trial.', false);
+                } else {
+                    showBanner(alertEl, 'Your 7-day free trial is active!', true);
+                    await loadAccountStatus();
+                }
+            } catch {
+                showBanner(alertEl, 'Network error starting free trial.', false);
+            }
+        });
+
+        // Activate NPR 300/Month Subscription
+        document.getElementById('activate-sub-btn').addEventListener('click', async () => {
+            const alertEl = document.getElementById('sub-alert');
+            const paymentMethod = document.getElementById('payment-method').value;
+            const paymentReference = document.getElementById('payment-ref').value.trim();
+
+            if (!paymentReference) {
+                showBanner(alertEl, 'Enter your eSewa, Khalti, or Fonepay transaction reference ID for NPR 300.', false);
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/subscription/activate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        plan: 'monthly_npr_300',
+                        amount_npr: 300,
+                        payment_method: paymentMethod,
+                        payment_reference: paymentReference,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showBanner(alertEl, data.error || 'Subscription activation failed.', false);
+                } else {
+                    showBanner(alertEl, 'NPR 300/month subscription activated! Thank you for subscribing.', true);
+                    document.getElementById('payment-ref').value = '';
+                    await loadAccountStatus();
+                }
+            } catch {
+                showBanner(alertEl, 'Network error activating subscription.', false);
+            }
+        });
+
+        // Logout
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            localStorage.removeItem('pf_token');
+            window.location.href = '/';
+        });
+
+        loadAccountStatus();
+    </script>
+</body>
+
+</html>

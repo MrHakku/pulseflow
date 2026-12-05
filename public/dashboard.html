@@ -1,396 +1,390 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PulseFlow — Dashboard</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-    };
-  </script>
-  <style>
-    .glass-panel {
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-  </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PulseFlow — Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        };
+    </script>
+    <style>
+        .glass-panel {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+    </style>
 </head>
-<body class="min-h-screen bg-slate-100 dark:bg-[#070913] text-slate-900 dark:text-slate-100 transition-colors duration-300 relative overflow-x-hidden font-sans antialiased">
 
-  <!-- Ambient Glow Orbs -->
-  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-    <div class="absolute -top-36 left-10 w-[30rem] h-[30rem] rounded-full bg-indigo-500/20 dark:bg-indigo-600/20 blur-3xl"></div>
-    <div class="absolute top-1/2 -right-28 w-[26rem] h-[26rem] rounded-full bg-fuchsia-500/15 dark:bg-purple-600/20 blur-3xl"></div>
-    <div class="absolute -bottom-32 left-1/3 w-[28rem] h-[28rem] rounded-full bg-cyan-400/15 dark:bg-sky-500/15 blur-3xl"></div>
-  </div>
+<body
+    class="min-h-screen bg-slate-100 dark:bg-[#070913] text-slate-900 dark:text-slate-100 transition-colors duration-300 relative overflow-x-hidden font-sans antialiased">
 
-  <!-- Top Frosted Header -->
-  <header class="sticky top-0 z-30 glass-panel bg-white/70 dark:bg-[#0b0e1a]/70 border-b border-slate-200/80 dark:border-white/10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/25">
-          P
+    <!-- Ambient Glow Orbs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div
+            class="absolute -top-36 left-10 w-[30rem] h-[30rem] rounded-full bg-indigo-500/20 dark:bg-indigo-600/20 blur-3xl">
         </div>
-        <div>
-          <span class="font-bold tracking-tight text-base">PulseFlow</span>
-          <span class="hidden sm:inline-block ml-2 text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
-            Studio
-          </span>
+        <div
+            class="absolute top-1/2 -right-28 w-[26rem] h-[26rem] rounded-full bg-fuchsia-500/15 dark:bg-purple-600/20 blur-3xl">
         </div>
-      </div>
-
-      <div class="flex items-center gap-2.5">
-        <span id="user-badge" class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs bg-white/60 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300">
-          Loading...
-        </span>
-
-        <button
-          id="theme-toggle"
-          type="button"
-          class="rounded-xl px-3 py-1.5 text-xs font-medium bg-white/70 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 transition cursor-pointer"
-        >
-          <span id="theme-icon">☀️ Light</span>
-        </button>
-
-        <button
-          id="logout-btn"
-          type="button"
-          class="rounded-xl px-3.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition cursor-pointer"
-        >
-          Sign Out
-        </button>
-      </div>
+        <div
+            class="absolute -bottom-32 left-1/3 w-[28rem] h-[28rem] rounded-full bg-cyan-400/15 dark:bg-sky-500/15 blur-3xl">
+        </div>
     </div>
-  </header>
 
-  <!-- Main Workspace -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-
-    <!-- Stats Row -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Connected Channels</p>
-        <p id="stat-channels" class="text-2xl font-bold mt-1">0 / 3</p>
-      </div>
-      <div class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Queued Posts</p>
-        <p id="stat-queued" class="text-2xl font-bold mt-1 text-indigo-500 dark:text-indigo-400">0</p>
-      </div>
-      <div class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Published Posts</p>
-        <p id="stat-published" class="text-2xl font-bold mt-1 text-emerald-500 dark:text-emerald-400">0</p>
-      </div>
-    </section>
-
-    <!-- Connected Social Accounts -->
-    <section class="glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
-        <div>
-          <h2 class="text-base font-bold">Connected Social Channels</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Authorize OAuth channels to publish and schedule automatically.</p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- YouTube -->
-        <div class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-              <h3 class="text-sm font-semibold">YouTube</h3>
-            </div>
-            <p id="status-youtube" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected</p>
-          </div>
-          <button
-            onclick="connectPlatform('youtube')"
-            type="button"
-            class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-300 border border-red-500/25 transition cursor-pointer"
-          >
-            Connect
-          </button>
-        </div>
-
-        <!-- LinkedIn -->
-        <div class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
-              <h3 class="text-sm font-semibold">LinkedIn</h3>
-            </div>
-            <p id="status-linkedin" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected</p>
-          </div>
-          <button
-            onclick="connectPlatform('linkedin')"
-            type="button"
-            class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/25 transition cursor-pointer"
-          >
-            Connect
-          </button>
-        </div>
-
-        <!-- Meta -->
-        <div class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
-              <h3 class="text-sm font-semibold">Meta (FB / IG)</h3>
-            </div>
-            <p id="status-meta" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected</p>
-          </div>
-          <button
-            onclick="connectPlatform('meta')"
-            type="button"
-            class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 transition cursor-pointer"
-          >
-            Connect
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Composer + Queue Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-      <!-- Post Composer & AI Assistant (7 cols) -->
-      <section class="lg:col-span-7 glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30 space-y-5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-bold">Compose & Schedule Post</h2>
-          <span class="text-[11px] px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/20">
-            Workers AI Enabled
-          </span>
-        </div>
-
-        <div id="composer-alert" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
-
-        <!-- AI Caption Helper -->
-        <div class="rounded-2xl bg-white/50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5">
-          <label for="ai-prompt" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            AI Caption Generator
-          </label>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input
-              id="ai-prompt"
-              type="text"
-              placeholder="e.g., Launch post for our new developer workflow tool..."
-              class="flex-1 rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2 text-xs placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"
-            />
-            <button
-              id="ai-generate-btn"
-              type="button"
-              class="rounded-xl px-4 py-2 text-xs font-semibold bg-gradient-to-r from-purple-500 to-indigo-500 hover:brightness-110 text-white shadow-md shadow-purple-500/20 transition cursor-pointer whitespace-nowrap"
-            >
-              ✨ Generate Draft
-            </button>
-          </div>
-        </div>
-
-        <form id="post-form" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="post-platform" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Platform</label>
-              <select
-                id="post-platform"
-                class="w-full rounded-xl bg-white/80 dark:bg-[#111526] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition"
-              >
-                <option value="linkedin">LinkedIn</option>
-                <option value="youtube">YouTube</option>
-                <option value="meta">Meta (Facebook / Instagram)</option>
-              </select>
+    <!-- Top Frosted Header -->
+    <header
+        class="sticky top-0 z-30 glass-panel bg-white/70 dark:bg-[#0b0e1a]/70 border-b border-slate-200/80 dark:border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div
+                    class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/25">
+                    P
+                </div>
+                <div>
+                    <span class="font-bold tracking-tight text-base">PulseFlow</span>
+                    <span
+                        class="hidden sm:inline-block ml-2 text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+                        Studio
+                    </span>
+                </div>
             </div>
 
-            <div>
-              <label for="post-date" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Schedule Date & Time</label>
-              <input
-                id="post-date"
-                type="datetime-local"
-                class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition"
-              />
+            <div class="flex items-center gap-2.5">
+                <span id="user-badge"
+                    class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs bg-white/60 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300">
+                    Loading...
+                </span>
+
+                <button id="theme-toggle" type="button"
+                    class="rounded-xl px-3 py-1.5 text-xs font-medium bg-white/70 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 transition cursor-pointer">
+                    <span id="theme-icon">☀️ Light</span>
+                </button>
+
+                <button id="logout-btn" type="button"
+                    class="rounded-xl px-3.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition cursor-pointer">
+                    Sign Out
+                </button>
             </div>
-          </div>
-
-          <div>
-            <label for="post-title" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Title / Headline</label>
-            <input
-              id="post-title"
-              type="text"
-              placeholder="Post headline or video title"
-              class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"
-            />
-          </div>
-
-          <div>
-            <label for="post-content" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Caption / Description</label>
-            <textarea
-              id="post-content"
-              rows="4"
-              required
-              placeholder="Write your post copy, hashtags, or video description..."
-              class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"
-            ></textarea>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
-            <button
-              id="schedule-btn"
-              type="submit"
-              class="rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 hover:brightness-110 text-white font-semibold text-xs px-5 py-2.5 shadow-lg shadow-indigo-500/25 transition cursor-pointer"
-            >
-              Add to Schedule Queue
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <!-- Scheduled & Published Queue (5 cols) -->
-      <section class="lg:col-span-5 glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30 flex flex-col">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-base font-bold">Content Queue</h2>
-          <button
-            id="refresh-posts-btn"
-            type="button"
-            class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-          >
-            Refresh
-          </button>
         </div>
+    </header>
 
-        <div id="posts-list" class="space-y-3 flex-1 overflow-y-auto max-h-[34rem] pr-1">
-          <div class="rounded-2xl bg-white/50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-            Loading scheduled posts...
-          </div>
+    <!-- Main Workspace -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+
+        <!-- Stats Row -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div
+                class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Connected Channels</p>
+                <p id="stat-channels" class="text-2xl font-bold mt-1">0 / 3</p>
+            </div>
+            <div
+                class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Queued Posts</p>
+                <p id="stat-queued" class="text-2xl font-bold mt-1 text-indigo-500 dark:text-indigo-400">0</p>
+            </div>
+            <div
+                class="glass-panel rounded-2xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-5 shadow-sm">
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Published Posts</p>
+                <p id="stat-published" class="text-2xl font-bold mt-1 text-emerald-500 dark:text-emerald-400">0</p>
+            </div>
+        </section>
+
+        <!-- Connected Social Accounts -->
+        <section
+            class="glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <div>
+                    <h2 class="text-base font-bold">Connected Social Channels</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Authorize OAuth channels to publish and
+                        schedule automatically.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- YouTube -->
+                <div
+                    class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                            <h3 class="text-sm font-semibold">YouTube</h3>
+                        </div>
+                        <p id="status-youtube" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected</p>
+                    </div>
+                    <button onclick="connectPlatform('youtube')" type="button"
+                        class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-600 dark:text-red-300 border border-red-500/25 transition cursor-pointer">
+                        Connect
+                    </button>
+                </div>
+
+                <!-- LinkedIn -->
+                <div
+                    class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                            <h3 class="text-sm font-semibold">LinkedIn</h3>
+                        </div>
+                        <p id="status-linkedin" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected
+                        </p>
+                    </div>
+                    <button onclick="connectPlatform('linkedin')" type="button"
+                        class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/25 transition cursor-pointer">
+                        Connect
+                    </button>
+                </div>
+
+                <!-- Meta -->
+                <div
+                    class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                            <h3 class="text-sm font-semibold">Meta (FB / IG)</h3>
+                        </div>
+                        <p id="status-meta" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Not connected</p>
+                    </div>
+                    <button onclick="connectPlatform('meta')" type="button"
+                        class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25 transition cursor-pointer">
+                        Connect
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Composer + Queue Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Post Composer & AI Assistant (7 cols) -->
+            <section
+                class="lg:col-span-7 glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30 space-y-5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold">Compose & Schedule Post</h2>
+                    <span
+                        class="text-[11px] px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/20">
+                        Workers AI Enabled
+                    </span>
+                </div>
+
+                <div id="composer-alert" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
+
+                <!-- AI Caption Helper -->
+                <div
+                    class="rounded-2xl bg-white/50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5">
+                    <label for="ai-prompt" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        AI Caption Generator
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="ai-prompt" type="text"
+                            placeholder="e.g., Launch post for our new developer workflow tool..."
+                            class="flex-1 rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2 text-xs placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition" />
+                        <button id="ai-generate-btn" type="button"
+                            class="rounded-xl px-4 py-2 text-xs font-semibold bg-gradient-to-r from-purple-500 to-indigo-500 hover:brightness-110 text-white shadow-md shadow-purple-500/20 transition cursor-pointer whitespace-nowrap">
+                            ✨ Generate Draft
+                        </button>
+                    </div>
+                </div>
+
+                <form id="post-form" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="post-platform"
+                                class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Platform</label>
+                            <select id="post-platform"
+                                class="w-full rounded-xl bg-white/80 dark:bg-[#111526] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition">
+                                <option value="linkedin">LinkedIn</option>
+                                <option value="youtube">YouTube</option>
+                                <option value="meta">Meta (Facebook / Instagram)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="post-date"
+                                class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Schedule
+                                Date & Time</label>
+                            <input id="post-date" type="datetime-local"
+                                class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="post-title"
+                            class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Title /
+                            Headline</label>
+                        <input id="post-title" type="text" placeholder="Post headline or video title"
+                            class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition" />
+                    </div>
+
+                    <div>
+                        <label for="post-content"
+                            class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Caption /
+                            Description</label>
+                        <textarea id="post-content" rows="4" required
+                            placeholder="Write your post copy, hashtags, or video description..."
+                            class="w-full rounded-xl bg-white/80 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+                        <button id="schedule-btn" type="submit"
+                            class="rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 hover:brightness-110 text-white font-semibold text-xs px-5 py-2.5 shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+                            Add to Schedule Queue
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Scheduled & Published Queue (5 cols) -->
+            <section
+                class="lg:col-span-5 glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 p-6 shadow-lg shadow-slate-900/5 dark:shadow-black/30 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base font-bold">Content Queue</h2>
+                    <button id="refresh-posts-btn" type="button"
+                        class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                        Refresh
+                    </button>
+                </div>
+
+                <div id="posts-list" class="space-y-3 flex-1 overflow-y-auto max-h-[34rem] pr-1">
+                    <div
+                        class="rounded-2xl bg-white/50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
+                        Loading scheduled posts...
+                    </div>
+                </div>
+            </section>
+
         </div>
-      </section>
+    </main>
 
-    </div>
-  </main>
+    <script>
+        // Theme Switcher
+        const htmlEl = document.documentElement;
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
 
-  <script>
-    // Theme Switcher
-    const htmlEl = document.documentElement;
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeIcon = document.getElementById('theme-icon');
-
-    function applyTheme(mode) {
-      if (mode === 'light') {
-        htmlEl.classList.remove('dark');
-        themeIcon.textContent = '🌙 Dark';
-      } else {
-        htmlEl.classList.add('dark');
-        themeIcon.textContent = '☀️ Light';
-      }
-      localStorage.setItem('pf_theme', mode);
-    }
-
-    applyTheme(localStorage.getItem('pf_theme') || 'dark');
-    themeToggle.addEventListener('click', () => {
-      applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
-    });
-
-    function authHeaders() {
-      const token = localStorage.getItem('pf_token');
-      return token ? { Authorization: `Bearer ${token}` } : {};
-    }
-
-    // Verify User Session
-    async function verifySession() {
-      try {
-        const res = await fetch('/api/auth/verify', {
-          credentials: 'include',
-          headers: authHeaders(),
-        });
-        if (!res.ok) {
-          window.location.href = '/';
-          return;
+        function applyTheme(mode) {
+            if (mode === 'light') {
+                htmlEl.classList.remove('dark');
+                themeIcon.textContent = '🌙 Dark';
+            } else {
+                htmlEl.classList.add('dark');
+                themeIcon.textContent = '☀️ Light';
+            }
+            localStorage.setItem('pf_theme', mode);
         }
-        const data = await res.json();
-        if (!data.authenticated || !data.user) {
-          window.location.href = '/';
-          return;
-        }
-        document.getElementById('user-badge').textContent = `${data.user.name} (${data.user.email})`;
-      } catch {
-        window.location.href = '/';
-      }
-    }
 
-    // Logout
-    document.getElementById('logout-btn').addEventListener('click', async () => {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      localStorage.removeItem('pf_token');
-      window.location.href = '/';
-    });
-
-    // OAuth Popup Connect
-    function connectPlatform(platform) {
-      const w = 540;
-      const h = 660;
-      const left = window.screenX + (window.outerWidth - w) / 2;
-      const top = window.screenY + (window.outerHeight - h) / 2;
-      window.open(
-        `/api/auth/${platform}`,
-        `oauth_${platform}`,
-        `width=${w},height=${h},left=${left},top=${top}`
-      );
-    }
-
-    // Load Connected Accounts
-    async function loadAccounts() {
-      try {
-        const res = await fetch('/api/accounts', {
-          credentials: 'include',
-          headers: authHeaders(),
+        applyTheme(localStorage.getItem('pf_theme') || 'dark');
+        themeToggle.addEventListener('click', () => {
+            applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
         });
-        const accounts = await res.json();
-        if (!Array.isArray(accounts)) return;
 
-        document.getElementById('stat-channels').textContent = `${accounts.length} / 3`;
-
-        for (const acc of accounts) {
-          const el = document.getElementById(`status-${acc.platform}`);
-          if (el) {
-            el.textContent = `Connected • ${acc.account_name}`;
-            el.className = 'text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1';
-          }
+        function authHeaders() {
+            const token = localStorage.getItem('pf_token');
+            return token ? { Authorization: `Bearer ${token}` } : {};
         }
-      } catch (err) {
-        console.error('Failed to load accounts:', err);
-      }
-    }
 
-    // Load Scheduled Posts
-    async function loadPosts() {
-      const listEl = document.getElementById('posts-list');
-      try {
-        const res = await fetch('/api/posts', {
-          credentials: 'include',
-          headers: authHeaders(),
+        // Verify User Session
+        async function verifySession() {
+            try {
+                const res = await fetch('/api/auth/verify', {
+                    credentials: 'include',
+                    headers: authHeaders(),
+                });
+                if (!res.ok) {
+                    window.location.href = '/';
+                    return;
+                }
+                const data = await res.json();
+                if (!data.authenticated || !data.user) {
+                    window.location.href = '/';
+                    return;
+                }
+                document.getElementById('user-badge').textContent = `${data.user.name} (${data.user.email})`;
+            } catch {
+                window.location.href = '/';
+            }
+        }
+
+        // Logout
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            localStorage.removeItem('pf_token');
+            window.location.href = '/';
         });
-        const data = await res.json();
-        const posts = Array.isArray(data) ? data : data.posts || [];
 
-        const queuedCount = posts.filter((p) => p.status === 'queue' || p.status === 'scheduled').length;
-        const publishedCount = posts.filter((p) => p.status === 'published').length;
-        document.getElementById('stat-queued').textContent = queuedCount;
-        document.getElementById('stat-published').textContent = publishedCount;
+        // OAuth Popup Connect
+        function connectPlatform(platform) {
+            const w = 540;
+            const h = 660;
+            const left = window.screenX + (window.outerWidth - w) / 2;
+            const top = window.screenY + (window.outerHeight - h) / 2;
+            window.open(
+                `/api/auth/${platform}`,
+                `oauth_${platform}`,
+                `width=${w},height=${h},left=${left},top=${top}`
+            );
+        }
 
-        if (posts.length === 0) {
-          listEl.innerHTML = `
+        // Load Connected Accounts
+        async function loadAccounts() {
+            try {
+                const res = await fetch('/api/accounts', {
+                    credentials: 'include',
+                    headers: authHeaders(),
+                });
+                const accounts = await res.json();
+                if (!Array.isArray(accounts)) return;
+
+                document.getElementById('stat-channels').textContent = `${accounts.length} / 3`;
+
+                for (const acc of accounts) {
+                    const el = document.getElementById(`status-${acc.platform}`);
+                    if (el) {
+                        el.textContent = `Connected • ${acc.account_name}`;
+                        el.className = 'text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1';
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to load accounts:', err);
+            }
+        }
+
+        // Load Scheduled Posts
+        async function loadPosts() {
+            const listEl = document.getElementById('posts-list');
+            try {
+                const res = await fetch('/api/posts', {
+                    credentials: 'include',
+                    headers: authHeaders(),
+                });
+                const data = await res.json();
+                const posts = Array.isArray(data) ? data : data.posts || [];
+
+                const queuedCount = posts.filter((p) => p.status === 'queue' || p.status === 'scheduled').length;
+                const publishedCount = posts.filter((p) => p.status === 'published').length;
+                document.getElementById('stat-queued').textContent = queuedCount;
+                document.getElementById('stat-published').textContent = publishedCount;
+
+                if (posts.length === 0) {
+                    listEl.innerHTML = `
             <div class="rounded-2xl bg-white/50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-6 text-xs text-slate-500 dark:text-slate-400 text-center">
               No posts in queue yet. Create your first post on the left.
             </div>`;
-          return;
-        }
+                    return;
+                }
 
-        listEl.innerHTML = posts
-          .map((post) => {
-            const isPublished = post.status === 'published';
-            const badgeClass = isPublished
-              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
-              : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/25';
+                listEl.innerHTML = posts
+                    .map((post) => {
+                        const isPublished = post.status === 'published';
+                        const badgeClass = isPublished
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/25'
+                            : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/25';
 
-            return `
+                        return `
               <article class="rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-4 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -408,132 +402,133 @@
                 </div>
               </article>
             `;
-          })
-          .join('');
-      } catch (err) {
-        listEl.innerHTML = `
+                    })
+                    .join('');
+            } catch (err) {
+                listEl.innerHTML = `
           <div class="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-4 text-xs text-rose-500 text-center">
             Unable to load posts.
           </div>`;
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // Create Post
-    document.getElementById('post-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const alertEl = document.getElementById('composer-alert');
-      const btn = document.getElementById('schedule-btn');
-
-      const platform = document.getElementById('post-platform').value;
-      const title = document.getElementById('post-title').value.trim();
-      const content = document.getElementById('post-content').value.trim();
-      const scheduled_date = document.getElementById('post-date').value;
-
-      if (!content) return;
-
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-
-      try {
-        const res = await fetch('/api/posts', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...authHeaders(),
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            platform,
-            title,
-            content,
-            scheduled_date: scheduled_date ? new Date(scheduled_date).toISOString() : new Date().toISOString(),
-            status: 'queue',
-          }),
-        });
-
-        if (!res.ok) throw new Error('Failed to schedule post');
-
-        alertEl.textContent = 'Post added to your queue.';
-        alertEl.className = 'rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-600 dark:text-emerald-300';
-        document.getElementById('post-title').value = '';
-        document.getElementById('post-content').value = '';
-        await loadPosts();
-      } catch (err) {
-        alertEl.textContent = err.message;
-        alertEl.className = 'rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-300';
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Add to Schedule Queue';
-      }
-    });
-
-    // Delete Post
-    async function deletePost(id) {
-      try {
-        await fetch(`/api/posts/${id}`, {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: authHeaders(),
-        });
-        await loadPosts();
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    // AI Caption Generator
-    document.getElementById('ai-generate-btn').addEventListener('click', async () => {
-      const promptInput = document.getElementById('ai-prompt');
-      const contentBox = document.getElementById('post-content');
-      const btn = document.getElementById('ai-generate-btn');
-      const platform = document.getElementById('post-platform').value;
-
-      if (!promptInput.value.trim()) return;
-
-      btn.disabled = true;
-      btn.textContent = 'Generating...';
-
-      try {
-        const res = await fetch('/api/ai/generate', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...authHeaders(),
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            type: 'text',
-            prompt: `Write an engaging ${platform} post caption based on this topic: ${promptInput.value.trim()}`,
-          }),
-        });
-        const data = await res.json();
-        const generated = data.response || data.result?.response || '';
-        if (generated) {
-          contentBox.value = generated.trim();
+            }
         }
-      } catch (err) {
-        console.error('AI generation failed:', err);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '✨ Generate Draft';
-      }
-    });
 
-    document.getElementById('refresh-posts-btn').addEventListener('click', loadPosts);
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
 
-    // Initialize
-    (async () => {
-      await verifySession();
-      await Promise.all([loadAccounts(), loadPosts()]);
-    })();
-  </script>
+        // Create Post
+        document.getElementById('post-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const alertEl = document.getElementById('composer-alert');
+            const btn = document.getElementById('schedule-btn');
+
+            const platform = document.getElementById('post-platform').value;
+            const title = document.getElementById('post-title').value.trim();
+            const content = document.getElementById('post-content').value.trim();
+            const scheduled_date = document.getElementById('post-date').value;
+
+            if (!content) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+
+            try {
+                const res = await fetch('/api/posts', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...authHeaders(),
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        platform,
+                        title,
+                        content,
+                        scheduled_date: scheduled_date ? new Date(scheduled_date).toISOString() : new Date().toISOString(),
+                        status: 'queue',
+                    }),
+                });
+
+                if (!res.ok) throw new Error('Failed to schedule post');
+
+                alertEl.textContent = 'Post added to your queue.';
+                alertEl.className = 'rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-600 dark:text-emerald-300';
+                document.getElementById('post-title').value = '';
+                document.getElementById('post-content').value = '';
+                await loadPosts();
+            } catch (err) {
+                alertEl.textContent = err.message;
+                alertEl.className = 'rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-300';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Add to Schedule Queue';
+            }
+        });
+
+        // Delete Post
+        async function deletePost(id) {
+            try {
+                await fetch(`/api/posts/${id}`, {
+                    method: 'DELETE',
+                    credentials: 'include',
+                    headers: authHeaders(),
+                });
+                await loadPosts();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // AI Caption Generator
+        document.getElementById('ai-generate-btn').addEventListener('click', async () => {
+            const promptInput = document.getElementById('ai-prompt');
+            const contentBox = document.getElementById('post-content');
+            const btn = document.getElementById('ai-generate-btn');
+            const platform = document.getElementById('post-platform').value;
+
+            if (!promptInput.value.trim()) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Generating...';
+
+            try {
+                const res = await fetch('/api/ai/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...authHeaders(),
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        type: 'text',
+                        prompt: `Write an engaging ${platform} post caption based on this topic: ${promptInput.value.trim()}`,
+                    }),
+                });
+                const data = await res.json();
+                const generated = data.response || data.result?.response || '';
+                if (generated) {
+                    contentBox.value = generated.trim();
+                }
+            } catch (err) {
+                console.error('AI generation failed:', err);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ Generate Draft';
+            }
+        });
+
+        document.getElementById('refresh-posts-btn').addEventListener('click', loadPosts);
+
+        // Initialize
+        (async () => {
+            await verifySession();
+            await Promise.all([loadAccounts(), loadPosts()]);
+        })();
+    </script>
 </body>
+
 </html>

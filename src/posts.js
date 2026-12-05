@@ -53,7 +53,7 @@ async function getSessionUser(request, env) {
 }
 
 async function hasActivePlanOrTrial(db, userId) {
-  if (!userId) return true; // Allows unauthenticated local/test calls if session isn't attached
+  if (!userId) return true;
   const row = await db.prepare(
     'SELECT subscription_status, trial_ends_at, current_period_end FROM users WHERE id = ?'
   ).bind(userId).first();
@@ -86,22 +86,18 @@ export async function ensurePostsTable(db) {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`).run();
 
-  // Safely add user_id column if upgrading an older posts table
   try {
     await db.prepare('ALTER TABLE posts ADD COLUMN user_id TEXT').run();
-  } catch (_) {
-    // Column already exists
-  }
+  } catch (_) {}
 }
 
 export async function handlePosts(request, env, url) {
   await ensurePostsTable(env.DB);
 
-  const parts = url.pathname.split('/').filter(Boolean); // ['api', 'posts', ':id?']
+  const parts = url.pathname.split('/').filter(Boolean);
   const postId = parts[2] || null;
   const sessionUser = await getSessionUser(request, env);
 
-  // GET /api/posts
   if (request.method === 'GET' && !postId) {
     const { results } = sessionUser?.id
       ? await env.DB.prepare(
@@ -119,7 +115,6 @@ export async function handlePosts(request, env, url) {
     return jsonRes(results ?? []);
   }
 
-  // POST /api/posts
   if (request.method === 'POST' && !postId) {
     const allowed = await hasActivePlanOrTrial(env.DB, sessionUser?.id);
     if (!allowed) {
@@ -160,19 +155,11 @@ export async function handlePosts(request, env, url) {
     ).bind(id, userId, platform, title, content, scheduledDate, status).run();
 
     return jsonRes(
-      {
-        id,
-        platform,
-        title,
-        content,
-        scheduled_date: scheduledDate,
-        status,
-      },
+      { id, platform, title, content, scheduled_date: scheduledDate, status },
       201
     );
   }
 
-  // PATCH /api/posts/:id
   if ((request.method === 'PATCH' || request.method === 'PUT') && postId) {
     let body;
     try {
@@ -213,7 +200,6 @@ export async function handlePosts(request, env, url) {
     });
   }
 
-  // DELETE /api/posts/:id
   if (request.method === 'DELETE' && postId) {
     await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
     return jsonRes({ success: true, id: postId });
