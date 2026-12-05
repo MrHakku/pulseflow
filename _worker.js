@@ -1,4 +1,4 @@
-import { handlePosts, ensurePostsTable } from './functions/api/posts.js';
+import { handlePosts, ensurePostsTable } from './src/posts.js';
 
 const DEV_EMAIL = 'dev@sangitshrestha.com.np';
 const DEV_PASS = 'dev123';
