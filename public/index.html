@@ -1,163 +1,272 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign In — PulseFlow</title>
+  <title>PulseFlow — Social Scheduling & AI Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    };
+  </script>
+  <style>
+    .glass-panel {
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+  </style>
 </head>
-<body class="bg-[#090d16] text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans">
-  <div class="w-full max-w-md bg-[#111827] border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
-    <div class="space-y-2">
-      <div class="flex items-center gap-2.5 text-xl font-bold text-white">
-        <span class="w-8 h-8 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center">🔐</span>
-        <span id="form-title">Sign In to PulseFlow</span>
-      </div>
-      <p id="form-subtitle" class="text-sm text-slate-400">
-        Please sign in or create an account to start scheduling posts.
-      </p>
-    </div>
+<body class="min-h-screen bg-slate-100 dark:bg-[#070913] text-slate-900 dark:text-slate-100 transition-colors duration-300 relative overflow-x-hidden flex flex-col justify-between font-sans antialiased">
 
-    <div id="status-box" class="hidden rounded-xl px-4 py-3 text-xs border"></div>
-
-    <form id="auth-form" class="space-y-4">
-      <div id="name-field" class="hidden space-y-1.5">
-        <label for="name" class="block text-xs font-medium text-slate-300">Full Name</label>
-        <input id="name" type="text" placeholder="Sangit Shrestha"
-          class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="email" class="block text-xs font-medium text-slate-300">Email Address</label>
-        <input id="email" type="email" required placeholder="dev@sangitshrestha.com.np"
-          class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="password" class="block text-xs font-medium text-slate-300">Password</label>
-        <input id="password" type="password" required placeholder="••••••••"
-          class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-      </div>
-
-      <button id="submit-btn" type="submit"
-        class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 transition font-semibold text-sm py-2.5 text-white shadow-lg shadow-indigo-600/20">
-        Sign In
-      </button>
-    </form>
-
-    <div class="pt-2 border-t border-slate-800/80 flex flex-col items-center gap-3 text-xs">
-      <button id="toggle-mode" type="button" class="text-indigo-400 hover:text-indigo-300">
-        Don't have an account? Sign up
-      </button>
-      <button id="fill-dev" type="button" class="text-slate-400 hover:text-slate-200 underline">
-        Use Developer Account (dev@sangitshrestha.com.np)
-      </button>
-    </div>
+  <!-- Ambient Background Orbs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+    <div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-indigo-500/25 dark:bg-indigo-600/25 blur-3xl"></div>
+    <div class="absolute top-1/3 -right-24 w-[28rem] h-[28rem] rounded-full bg-fuchsia-500/20 dark:bg-purple-600/20 blur-3xl"></div>
+    <div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-cyan-400/20 dark:bg-sky-500/15 blur-3xl"></div>
   </div>
 
-  <script>
-    let isRegister = false;
+  <!-- Top Navbar -->
+  <header class="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+    <a href="/" class="flex items-center gap-2.5 group">
+      <div class="w-9 h-9 rounded-xl glass-panel bg-white/60 dark:bg-white/10 border border-slate-200/80 dark:border-white/15 flex items-center justify-center shadow-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-indigo-500 to-fuchsia-500"></span>
+      </div>
+      <span class="text-lg font-bold tracking-tight bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 bg-clip-text text-transparent">
+        PulseFlow
+      </span>
+    </a>
 
+    <div class="flex items-center gap-3">
+      <button
+        id="theme-toggle"
+        type="button"
+        aria-label="Toggle theme"
+        class="glass-panel rounded-xl px-3 py-2 text-xs font-medium bg-white/60 dark:bg-white/[0.06] hover:bg-white/80 dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 transition cursor-pointer"
+      >
+        <span id="theme-icon">☀️ Light</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Glass Auth Card -->
+  <main class="w-full max-w-md mx-auto px-4 my-auto py-8">
+    <div class="glass-panel rounded-3xl bg-white/70 dark:bg-white/[0.04] border border-white/80 dark:border-white/10 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.25)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.65)] p-8">
+      <!-- Header -->
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-500 dark:text-indigo-300 shadow-inner">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="form-title" class="text-xl font-bold tracking-tight">Sign In to PulseFlow</h1>
+        </div>
+      </div>
+      <p id="form-subtitle" class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        Sign in or create an account to schedule posts across YouTube, LinkedIn, and Meta.
+      </p>
+
+      <!-- Error / Status Alert -->
+      <div id="alert-box" class="hidden mb-4 rounded-xl border px-3.5 py-2.5 text-xs"></div>
+
+      <!-- Auth Form -->
+      <form id="auth-form" class="space-y-4" novalidate>
+        <div id="name-field" class="hidden">
+          <label for="name" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Full Name</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            placeholder="Your name"
+            class="w-full rounded-xl bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 transition"
+          />
+        </div>
+
+        <div>
+          <label for="email" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="you@example.com"
+            class="w-full rounded-xl bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 transition"
+          />
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full rounded-xl bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 text-sm placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 transition"
+          />
+        </div>
+
+        <button
+          id="submit-btn"
+          type="submit"
+          class="w-full mt-2 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 hover:brightness-110 active:scale-[0.99] text-white font-semibold text-sm py-2.5 px-4 shadow-lg shadow-indigo-500/25 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          Sign In
+        </button>
+      </form>
+
+      <!-- Mode Toggle -->
+      <div class="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/10 text-center">
+        <button
+          id="toggle-mode-btn"
+          type="button"
+          class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline transition cursor-pointer"
+        >
+          Don't have an account? Sign up
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="w-full max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-500">
+    <span>&copy; 2026 PulseFlow</span>
+    <div class="flex items-center gap-4">
+      <a href="/privacypolicy" class="hover:text-slate-800 dark:hover:text-slate-300 transition">Privacy Policy</a>
+      <a href="/terms" class="hover:text-slate-800 dark:hover:text-slate-300 transition">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    // Theme management
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+
+    function applyTheme(mode) {
+      if (mode === 'light') {
+        htmlEl.classList.remove('dark');
+        themeIcon.textContent = '🌙 Dark';
+      } else {
+        htmlEl.classList.add('dark');
+        themeIcon.textContent = '☀️ Light';
+      }
+      localStorage.setItem('pf_theme', mode);
+    }
+
+    applyTheme(localStorage.getItem('pf_theme') || 'dark');
+    themeToggle.addEventListener('click', () => {
+      applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    // Auth logic
     const form = document.getElementById('auth-form');
     const titleEl = document.getElementById('form-title');
     const subtitleEl = document.getElementById('form-subtitle');
     const nameField = document.getElementById('name-field');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
     const submitBtn = document.getElementById('submit-btn');
-    const toggleBtn = document.getElementById('toggle-mode');
-    const statusBox = document.getElementById('status-box');
+    const toggleBtn = document.getElementById('toggle-mode-btn');
+    const alertBox = document.getElementById('alert-box');
 
-    function showStatus(msg, isError = true) {
-      statusBox.textContent = msg;
-      statusBox.className = isError
-        ? 'rounded-xl px-4 py-3 text-xs border bg-rose-500/10 border-rose-500/30 text-rose-300'
-        : 'rounded-xl px-4 py-3 text-xs border bg-emerald-500/10 border-emerald-500/30 text-emerald-300';
-      statusBox.classList.remove('hidden');
+    let isRegisterMode = false;
+
+    function showAlert(message, isError = true) {
+      alertBox.textContent = message;
+      alertBox.className = isError
+        ? 'mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-300'
+        : 'mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-600 dark:text-emerald-300';
     }
 
-    async function safeJson(res) {
-      const text = await res.text();
-      if (!text) return { error: `Empty server response (HTTP ${res.status})` };
-      try {
-        return JSON.parse(text);
-      } catch {
-        return { error: `Server returned non-JSON (HTTP ${res.status}): ${text.slice(0, 120)}` };
-      }
+    function clearAlert() {
+      alertBox.className = 'hidden';
+      alertBox.textContent = '';
     }
 
-    // Check existing session on load
     (async () => {
       try {
-        const token = localStorage.getItem('pf_token');
-        const res = await fetch('/api/auth/verify', {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const res = await fetch('/api/auth/verify', { credentials: 'include' });
         if (res.ok) {
-          const data = await safeJson(res);
+          const data = await res.json();
           if (data.authenticated) {
             window.location.href = '/dashboard.html';
           }
         }
-      } catch {}
+      } catch (_) {}
     })();
 
     toggleBtn.addEventListener('click', () => {
-      isRegister = !isRegister;
-      statusBox.classList.add('hidden');
-      titleEl.textContent = isRegister ? 'Create PulseFlow Account' : 'Sign In to PulseFlow';
-      subtitleEl.textContent = isRegister
-        ? 'Register your account to connect channels and schedule posts.'
-        : 'Please sign in or create an account to start scheduling posts.';
-      nameField.classList.toggle('hidden', !isRegister);
-      submitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
-      toggleBtn.textContent = isRegister
-        ? 'Already have an account? Sign in'
-        : "Don't have an account? Sign up";
-    });
+      isRegisterMode = !isRegisterMode;
+      clearAlert();
 
-    document.getElementById('fill-dev').addEventListener('click', () => {
-      if (isRegister) toggleBtn.click();
-      document.getElementById('email').value = 'dev@sangitshrestha.com.np';
-      document.getElementById('password').value = 'dev123';
+      if (isRegisterMode) {
+        titleEl.textContent = 'Create PulseFlow Account';
+        subtitleEl.textContent = 'Sign up to connect your social channels and schedule posts.';
+        nameField.classList.remove('hidden');
+        passwordInput.setAttribute('autocomplete', 'new-password');
+        submitBtn.textContent = 'Create Account';
+        toggleBtn.textContent = 'Already have an account? Sign in';
+      } else {
+        titleEl.textContent = 'Sign In to PulseFlow';
+        subtitleEl.textContent = 'Sign in or create an account to schedule posts across YouTube, LinkedIn, and Meta.';
+        nameField.classList.add('hidden');
+        passwordInput.setAttribute('autocomplete', 'current-password');
+        submitBtn.textContent = 'Sign In';
+        toggleBtn.textContent = "Don't have an account? Sign up";
+      }
     });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      statusBox.classList.add('hidden');
-      submitBtn.disabled = true;
-      submitBtn.textContent = isRegister ? 'Creating account...' : 'Signing in...';
+      clearAlert();
 
-      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-      const payload = {
-        email: document.getElementById('email').value.trim(),
-        password: document.getElementById('password').value,
-        name: document.getElementById('name').value.trim(),
-      };
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const name = nameInput.value.trim();
+
+      if (!email || !password) {
+        showAlert('Please enter your email address and password.');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = isRegisterMode ? 'Creating Account...' : 'Signing In...';
+
+      const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+      const payload = isRegisterMode ? { name, email, password } : { email, password };
 
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify(payload),
         });
-        const data = await safeJson(res);
+        const data = await res.json();
 
         if (!res.ok || !data.success) {
-          showStatus(data.error || 'Authentication failed.');
+          showAlert(data.error || 'Authentication failed. Please try again.');
+          submitBtn.disabled = false;
+          submitBtn.textContent = isRegisterMode ? 'Create Account' : 'Sign In';
           return;
         }
 
-        if (data.token) localStorage.setItem('pf_token', data.token);
-        if (data.user) localStorage.setItem('pf_user', JSON.stringify(data.user));
+        if (data.token) {
+          localStorage.setItem('pf_token', data.token);
+        }
 
-        showStatus('Authenticated! Redirecting to dashboard...', false);
-        setTimeout(() => {
-          window.location.href = '/dashboard.html';
-        }, 500);
+        window.location.href = '/dashboard.html';
       } catch (err) {
-        showStatus(`Network error: ${err.message}`);
-      } finally {
+        showAlert('Network error. Please check your connection and try again.');
         submitBtn.disabled = false;
-        submitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
+        submitBtn.textContent = isRegisterMode ? 'Create Account' : 'Sign In';
       }
     });
   </script>
