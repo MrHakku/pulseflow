@@ -92,118 +92,136 @@ export async function ensurePostsTable(db) {
 }
 
 export async function handlePosts(request, env, url) {
-  await ensurePostsTable(env.DB);
+  try {
+    await ensurePostsTable(env.DB);
 
-  const parts = url.pathname.split('/').filter(Boolean);
-  const postId = parts[2] || null;
-  const sessionUser = await getSessionUser(request, env);
+    const parts = url.pathname.split('/').filter(Boolean);
+    const postId = parts[2] || null;
+    const sessionUser = await getSessionUser(request, env);
 
-  if (request.method === 'GET' && !postId) {
-    const { results } = sessionUser?.id
-      ? await env.DB.prepare(
-          `SELECT id, platform, title, content, scheduled_date, status, created_at
-           FROM posts
-           WHERE user_id = ? OR user_id IS NULL
-           ORDER BY created_at DESC`
-        ).bind(sessionUser.id).all()
-      : await env.DB.prepare(
-          `SELECT id, platform, title, content, scheduled_date, status, created_at
-           FROM posts
-           ORDER BY created_at DESC`
-        ).all();
+    if (request.method === 'GET' && !postId) {
+      const { results } = sessionUser?.id
+        ? await env.DB.prepare(
+            `SELECT id, platform, title, content, scheduled_date, status, created_at
+             FROM posts
+             WHERE user_id = ? OR user_id IS NULL
+             ORDER BY created_at DESC`
+          ).bind(sessionUser.id).all()
+        : await env.DB.prepare(
+            `SELECT id, platform, title, content, scheduled_date, status, created_at
+             FROM posts
+             ORDER BY created_at DESC`
+          ).all();
 
-    return jsonRes(results ?? []);
-  }
+      return jsonRes(results ?? []);
+    }
 
-  if (request.method === 'POST' && !postId) {
-    const allowed = await hasActivePlanOrTrial(env.DB, sessionUser?.id);
-    if (!allowed) {
+    if (request.method === 'POST' && !postId) {
+      const allowed = await hasActivePlanOrTrial(env.DB, sessionUser?.id);
+      if (!allowed) {
+        return jsonRes(
+          {
+            error:
+              'Your 1-week free trial has ended. Subscribe for NPR 300/month on /accounts.html to schedule new posts.',
+          },
+          402
+        );
+      }
+
+      const rawText = await request.text();
+      if (!rawText) {
+        return jsonRes({ error: 'Empty request body.' }, 400);
+      }
+
+      let body;
+      try {
+        body = JSON.parse(rawText);
+      } catch {
+        return jsonRes({ error: 'Invalid JSON request body (payload may be too large or malformed).' }, 400);
+      }
+
+      const content = String(body.content || '').trim();
+      if (!content) {
+        return jsonRes({ error: 'Post content (caption) is required.' }, 400);
+      }
+
+      const validPlatforms = ['linkedin', 'youtube', 'meta'];
+      const rawPlatform = String(body.platform || 'linkedin').toLowerCase().trim();
+      const platform = validPlatforms.includes(rawPlatform) ? rawPlatform : 'linkedin';
+
+      const title = String(body.title || '').trim() || null;
+      const scheduledDate = body.scheduled_date
+        ? String(body.scheduled_date)
+        : new Date().toISOString();
+      const status = body.status === 'published' ? 'published' : 'queue';
+      const id = crypto.randomUUID();
+      const userId = sessionUser?.id || null;
+
+      await env.DB.prepare(
+        `INSERT INTO posts (id, user_id, platform, title, content, scheduled_date, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, userId, platform, title, content, scheduledDate, status).run();
+
       return jsonRes(
         {
-          error:
-            'Your 1-week free trial has ended. Subscribe for NPR 300/month on /account.html to schedule new posts.',
+          id,
+          platform,
+          title,
+          content,
+          scheduled_date: scheduledDate,
+          status,
         },
-        402
+        201
       );
     }
 
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return jsonRes({ error: 'Invalid JSON request body.' }, 400);
+    if ((request.method === 'PATCH' || request.method === 'PUT') && postId) {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonRes({ error: 'Invalid JSON request body.' }, 400);
+      }
+
+      const existing = await env.DB.prepare(
+        'SELECT id, title, content, scheduled_date, status FROM posts WHERE id = ?'
+      ).bind(postId).first();
+
+      if (!existing) {
+        return jsonRes({ error: 'Post not found.' }, 404);
+      }
+
+      const nextTitle = body.title !== undefined ? (String(body.title).trim() || null) : existing.title;
+      const nextContent = body.content !== undefined ? String(body.content).trim() : existing.content;
+      const nextDate = body.scheduled_date !== undefined ? body.scheduled_date : existing.scheduled_date;
+      const nextStatus = body.status !== undefined ? body.status : existing.status;
+
+      if (!nextContent) {
+        return jsonRes({ error: 'Post content cannot be empty.' }, 400);
+      }
+
+      await env.DB.prepare(
+        `UPDATE posts
+         SET title = ?, content = ?, scheduled_date = ?, status = ?
+         WHERE id = ?`
+      ).bind(nextTitle, nextContent, nextDate, nextStatus, postId).run();
+
+      return jsonRes({
+        id: postId,
+        title: nextTitle,
+        content: nextContent,
+        scheduled_date: nextDate,
+        status: nextStatus,
+      });
     }
 
-    const content = (body.content || '').trim();
-    if (!content) {
-      return jsonRes({ error: 'Post content is required.' }, 400);
+    if (request.method === 'DELETE' && postId) {
+      await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
+      return jsonRes({ success: true, id: postId });
     }
 
-    const validPlatforms = ['linkedin', 'youtube', 'meta'];
-    const rawPlatform = String(body.platform || 'linkedin').toLowerCase().trim();
-    const platform = validPlatforms.includes(rawPlatform) ? rawPlatform : 'linkedin';
-
-    const title = (body.title || '').trim() || null;
-    const scheduledDate = body.scheduled_date || new Date().toISOString();
-    const status = body.status === 'published' ? 'published' : 'queue';
-    const id = crypto.randomUUID();
-    const userId = sessionUser?.id || null;
-
-    await env.DB.prepare(
-      `INSERT INTO posts (id, user_id, platform, title, content, scheduled_date, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).bind(id, userId, platform, title, content, scheduledDate, status).run();
-
-    return jsonRes(
-      { id, platform, title, content, scheduled_date: scheduledDate, status },
-      201
-    );
+    return jsonRes({ error: 'Method not allowed on /api/posts' }, 405);
+  } catch (err) {
+    return jsonRes({ error: err?.message || 'Internal error while handling /api/posts.' }, 500);
   }
-
-  if ((request.method === 'PATCH' || request.method === 'PUT') && postId) {
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return jsonRes({ error: 'Invalid JSON request body.' }, 400);
-    }
-
-    const existing = await env.DB.prepare(
-      'SELECT id, title, content, scheduled_date, status FROM posts WHERE id = ?'
-    ).bind(postId).first();
-
-    if (!existing) {
-      return jsonRes({ error: 'Post not found.' }, 404);
-    }
-
-    const nextTitle = body.title !== undefined ? (String(body.title).trim() || null) : existing.title;
-    const nextContent = body.content !== undefined ? String(body.content).trim() : existing.content;
-    const nextDate = body.scheduled_date !== undefined ? body.scheduled_date : existing.scheduled_date;
-    const nextStatus = body.status !== undefined ? body.status : existing.status;
-
-    if (!nextContent) {
-      return jsonRes({ error: 'Post content cannot be empty.' }, 400);
-    }
-
-    await env.DB.prepare(
-      `UPDATE posts
-       SET title = ?, content = ?, scheduled_date = ?, status = ?
-       WHERE id = ?`
-    ).bind(nextTitle, nextContent, nextDate, nextStatus, postId).run();
-
-    return jsonRes({
-      id: postId,
-      title: nextTitle,
-      content: nextContent,
-      scheduled_date: nextDate,
-      status: nextStatus,
-    });
-  }
-
-  if (request.method === 'DELETE' && postId) {
-    await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
-    return jsonRes({ success: true, id: postId });
-  }
-
-  return jsonRes({ error: 'Method not allowed on /api/posts' }, 405);
 }
