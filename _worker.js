@@ -177,6 +177,26 @@ async function ensureTables(db) {
     )`),
   ]);
 
+  const userColumns = [
+    'email_verified INTEGER DEFAULT 0',
+    'verification_code TEXT',
+    'verification_expires_at DATETIME',
+    "subscription_status TEXT DEFAULT 'trialing'",
+    'plan_price_npr INTEGER DEFAULT 300',
+    'trial_ends_at DATETIME',
+    'current_period_end DATETIME',
+    'payment_method TEXT',
+    'payment_reference TEXT',
+  ];
+
+  for (const colDef of userColumns) {
+    try {
+      await db.prepare(`ALTER TABLE users ADD COLUMN ${colDef}`).run();
+    } catch (_) {
+      // Column already exists
+    }
+  }
+
   await ensurePostsTable(db);
 }
 
