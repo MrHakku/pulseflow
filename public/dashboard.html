@@ -190,6 +190,88 @@
       });
     }
 
+    async function createAnimatedVideoFromPrompt(promptText) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 720;
+      canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+
+      const stream = canvas.captureStream(30);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const chunks = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      const donePromise = new Promise((resolve) => {
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          resolve(URL.createObjectURL(blob));
+        };
+      });
+
+      recorder.start();
+      const durationMs = 3000;
+      const startTime = performance.now();
+
+      await new Promise((resolve) => {
+        function drawFrame(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / durationMs);
+
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(0.5 + 0.3 * Math.sin(progress * Math.PI), '#312e81');
+          grad.addColorStop(1, '#020617');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const pulse = 18 + Math.sin(progress * Math.PI * 2) * 6;
+          ctx.strokeStyle = 'rgba(129, 140, 248, 0.45)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+          ctx.fillStyle = '#a5b4fc';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText('PULSEFLOW VIDEO CLIP', 68, 96);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 30px sans-serif';
+          const words = promptText.split(/\s+/);
+          let line = '';
+          let y = 175;
+          for (const word of words) {
+            const test = line ? `${line} ${word}` : word;
+            if (ctx.measureText(test).width > canvas.width - 136) {
+              ctx.fillText(line, 68, y);
+              line = word;
+              y += 42;
+            } else {
+              line = test;
+            }
+          }
+          if (line) ctx.fillText(line, 68, y);
+
+          ctx.fillStyle = '#6366f1';
+          ctx.fillRect(68, canvas.height - 84, (canvas.width - 136) * progress, pulse * 0.45);
+
+          if (elapsed < durationMs) {
+            requestAnimationFrame(drawFrame);
+          } else {
+            recorder.stop();
+            resolve();
+          }
+        }
+        requestAnimationFrame(drawFrame);
+      });
+
+      return await donePromise;
+    }
+
     function renderLinkedAccountSelectors(card) {
       const box = card.querySelector('.linked-accounts-box');
       if (!box) return;
@@ -360,8 +442,8 @@
           wrap.innerHTML = `
             <video src="${div.dataset.aiVideoUrl}" controls class="h-20 w-28 object-cover rounded-md shrink-0 border border-slate-700"></video>
             <div class="text-xs space-y-1">
-              <p class="font-semibold text-emerald-300">AI Generated Video</p>
-              <p class="text-slate-400">${div.dataset.aiVideoName || 'ai-video.mp4'}</p>
+              <p class="font-semibold text-emerald-300">Generated Video</p>
+              <p class="text-slate-400">${div.dataset.aiVideoName || 'video-clip.webm'}</p>
             </div>
           `;
           mediaPreviewBox.appendChild(wrap);
@@ -446,7 +528,7 @@
             div.dataset.aiImageUrl = data.imageDataUrl;
             div.dataset.aiImageName = `ai-${Date.now()}.jpg`;
             renderMediaPreviews();
-            showFeedback(`AI image generated (${data.model || 'Workers AI'}) and attached to post.`);
+            showFeedback(`AI image generated (${data.model || 'External/AI'}) and attached to post.`);
           } else if (data.videoDataUrl) {
             fileInput.value = '';
             div.dataset.aiImageUrl = '';
@@ -454,7 +536,16 @@
             div.dataset.aiVideoUrl = data.videoDataUrl;
             div.dataset.aiVideoName = `ai-video-${Date.now()}.mp4`;
             renderMediaPreviews();
-            showFeedback(`AI video generated (${data.model || 'Workers AI'}) and attached to post.`);
+            showFeedback(`AI video generated (${data.model || 'External/AI'}) and attached to post.`);
+          } else if (data.fallbackToCanvasVideo) {
+            fileInput.value = '';
+            div.dataset.aiImageUrl = '';
+            div.dataset.aiImageName = '';
+            const generatedVideoUrl = await createAnimatedVideoFromPrompt(prompt);
+            div.dataset.aiVideoUrl = generatedVideoUrl;
+            div.dataset.aiVideoName = `clip-${Date.now()}.webm`;
+            renderMediaPreviews();
+            showFeedback('Generated a video clip preview (no external video API key needed).');
           }
         } finally {
           runMediaAiBtn.disabled = false;
@@ -482,7 +573,7 @@
           const frame = await captureVideoFrameDataUrl(uploadedVideo);
           if (frame) imageDataUrl = frame;
         } else if (div.dataset.aiVideoUrl) {
-          videoMeta = { name: div.dataset.aiVideoName || 'ai-video.mp4', type: 'video/mp4' };
+          videoMeta = { name: div.dataset.aiVideoName || 'video-clip.webm', type: 'video/webm' };
         }
 
         const promptText =
@@ -596,8 +687,8 @@
 
         if (card.dataset.aiVideoUrl) {
           attachments.push({
-            name: card.dataset.aiVideoName || 'ai-video.mp4',
-            type: 'video/mp4',
+            name: card.dataset.aiVideoName || 'video-clip.webm',
+            type: 'video/webm',
             data: card.dataset.aiVideoUrl,
           });
         }
