@@ -451,13 +451,35 @@ export default {
       }
     }
 
-    // 5. Auth: Verify Current Session
+    // 5. Auth: Verify Current Session & Login Status
     if ((path === '/api/auth/verify' || path === '/api/auth/me' || path === '/api/auth/session') && request.method === 'GET') {
-      const user = await getAuthenticatedUser(request, env);
-      if (!user) {
-        return jsonResponse({ authenticated: false, user: null }, 401);
+      try {
+        await ensureTables(env.DB);
+        const sessionUser = await getAuthenticatedUser(request, env);
+        if (!sessionUser) {
+          return jsonResponse({ authenticated: false, user: null }, 401);
+        }
+
+        const row = await env.DB.prepare(
+          'SELECT id, email, name, email_verified FROM users WHERE id = ?'
+        ).bind(sessionUser.id).first();
+
+        if (!row) {
+          return jsonResponse({ authenticated: false, user: null }, 401);
+        }
+
+        return jsonResponse({
+          authenticated: true,
+          user: {
+            id: row.id,
+            email: row.email,
+            name: row.name,
+            email_verified: Boolean(row.email_verified),
+          },
+        });
+      } catch (err) {
+        return jsonResponse({ authenticated: false, error: err.message || 'Session check failed.' }, 500);
       }
-      return jsonResponse({ authenticated: true, user });
     }
 
     // 6. Auth: Logout
